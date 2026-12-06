@@ -109,8 +109,18 @@
           </div>
           <div class="greeting-text" id="greetingText" data-node-id="257:6193">Hi 👋</div>
         </button>
+
+        <button type="button" class="ai-settings-btn" id="btnOpenAiSettings" title="AI Meal Photo Reader Settings" aria-label="AI Meal Photo Reader Settings">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M8 1.5L9.55 6.05L14.1 7.6L9.55 9.15L8 13.7L6.45 9.15L1.9 7.6L6.45 6.05L8 1.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+          </svg>
+          <span>AI Key</span>
+          <span class="ai-key-dot" id="aiKeyStatusDot" aria-hidden="true"></span>
+        </button>
       </div>
 
+      <!-- Daily View Header Controls -->
+      <div id="dailyHeaderControls">
       <!-- Date Switcher Navigation -->
       <div class="date-switcher-nav" data-node-id="257:6199" data-name="Date Switcher Navigation">
         <button type="button" class="nav-icon-btn" id="btnPrevDay" aria-label="Previous day" data-node-id="257:6200">
@@ -186,10 +196,36 @@
           </button>
         </div>
       </div>
+      </div>
+
+      <!-- Analysis View Header Controls (Sticky Timeframe Bar + Date Range) -->
+      <div class="analysis-header-controls is-hidden" id="analysisHeaderControls">
+        <div class="timeframe-segmented" id="analysisTimeframeBar" role="tablist" aria-label="Analysis timeframe">
+          <button type="button" class="timeframe-pill active" role="tab" aria-selected="true" data-timeframe="weekly">Weekly</button>
+          <button type="button" class="timeframe-pill" role="tab" aria-selected="false" data-timeframe="monthly">Monthly</button>
+          <button type="button" class="timeframe-pill" role="tab" aria-selected="false" data-timeframe="yearly">Yearly</button>
+        </div>
+
+        <div class="date-switcher-nav analysis-range-nav">
+          <button type="button" class="nav-icon-btn" id="btnAnalysisPrev" aria-label="Previous period">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M10 12.6667L5.33333 8L10 3.33333" stroke="#2D5343" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <div class="date-title-group">
+            <span class="date-title-text" id="analysisRangeLabel">This Week</span>
+          </div>
+          <button type="button" class="nav-icon-btn" id="btnAnalysisNext" aria-label="Next period">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M6 3.33333L10.6667 8L6 12.6667" stroke="#2D5343" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
     </header>
 
-    <!-- Scrollable Content -->
-    <div class="scrollable-content" data-node-id="257:6261" data-name="Scrollable Content">
+    <!-- Scrollable Content (Daily View) -->
+    <div class="scrollable-content" id="dailyScrollableContent" data-node-id="257:6261" data-name="Scrollable Content">
 
       <!-- SECTION 1: Food and Drink -->
       <section class="section-card" data-node-id="257:6262" data-name="SectionFoodDrink">
@@ -216,12 +252,21 @@
             <div class="row-between" data-node-id="257:6293">
               <span class="label-bold-12" data-node-id="257:6295">Eating Habits</span>
             </div>
-            <div class="slider-labels-row" data-node-id="257:6927">
-              <span class="slider-label-muted" data-node-id="257:6929">Liquid paste</span>
-              <span class="slider-value-bold" id="eatingHabitsValue" data-node-id="257:6931">Not set</span>
-            </div>
-            <div class="slider-track" data-slider="eatingHabits" data-min="0" data-max="100" data-value="0" data-node-id="257:6932">
-              <div class="slider-thumb" style="left: 0px;" data-node-id="257:6935"></div>
+            <div class="chewing-select-group" data-node-id="257:6927">
+              <label for="eatingHabitsSelect" class="slider-label-muted" data-node-id="257:6929">Food texture after chewing</label>
+              <div class="select-field-wrap">
+                <select id="eatingHabitsSelect" class="journal-select" aria-label="Food texture after chewing" data-node-id="257:6932">
+                  <option value="">Not set</option>
+                  <option value="10">Liquid paste (thoroughly chewed)</option>
+                  <option value="35">Soft mash (well chewed)</option>
+                  <option value="55">Semi-soft (some small bits)</option>
+                  <option value="75">Chunky (lightly chewed)</option>
+                  <option value="95">Mostly chunks (barely chewed)</option>
+                </select>
+                <svg class="select-chevron-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <path d="M4 6L8 10L12 6" stroke="#386652" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
             </div>
             <div class="checkbox-row-multitask" id="checkMultitaskEating" data-toggle-check="true" data-node-id="257:6936">
               <div class="custom-checkbox size-14" data-node-id="257:6937"></div>
@@ -1228,15 +1273,32 @@
 
     </div>
 
-    <!-- Footer - StickyBottomBar -->
-    <footer class="footer-sticky" data-node-id="257:6869" data-name="Footer - StickyBottomBar">
-      <button type="button" class="selfie-primary-btn" id="btnTakeSelfie" data-node-id="257:6876">
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <path d="M2.5 7.5C2.5 6.57953 3.24619 5.83333 4.16667 5.83333H4.94167C5.4988 5.83342 6.01913 5.55512 6.32833 5.09167L7.005 4.075C7.31421 3.61155 7.83454 3.33325 8.39167 3.33333H11.6083C12.1655 3.33325 12.6858 3.61155 12.995 4.075L13.6717 5.09167C13.9809 5.55512 14.5012 5.83342 15.0583 5.83333H15.8333C16.7538 5.83333 17.5 6.57953 17.5 7.5V15C17.5 15.9205 16.7538 16.6667 15.8333 16.6667H4.16667C3.24619 16.6667 2.5 15.9205 2.5 15V7.5Z" stroke="white" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round" />
-          <path d="M12.5 10.8333C12.5 12.2131 11.3798 13.3333 10 13.3333C8.62021 13.3333 7.5 12.2131 7.5 10.8333C7.5 9.45355 8.62021 8.33333 10 8.33333C11.3798 8.33333 12.5 9.45355 12.5 10.8333Z" stroke="white" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-        <span data-node-id="257:6879">Take a selfie</span>
-      </button>
+    <!-- Scrollable Content (Weekly / Monthly / Yearly Analysis Screen) -->
+    <div class="scrollable-content analysis-screen is-hidden" id="analysisScreen" aria-label="Weekly, Monthly, and Yearly Analysis">
+      <div id="analysisContentRoot" class="analysis-content-root"></div>
+    </div>
+
+    <!-- Footer - Material 3 Navigation Bar (Daily Log | Analysis) -->
+    <footer class="footer-sticky m3-bottom-bar" id="appBottomBar" data-node-id="257:6869" data-name="Footer - StickyBottomBar">
+      <nav class="m3-nav-bar" id="appViewTabs" role="navigation" aria-label="Main navigation">
+        <button type="button" class="m3-nav-item active" id="tabDailyView" data-view="daily" aria-current="page">
+          <span class="m3-nav-indicator" aria-hidden="true">
+            <svg class="m3-nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M19 3H5C3.89543 3 3 3.89543 3 5V19C3 20.1046 3.89543 21 5 21H19C20.1046 21 21 20.1046 21 19V5C21 3.89543 20.1046 3 19 3Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M7.5 8H16.5M7.5 12H16.5M7.5 16H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="m3-nav-label">Daily Log</span>
+        </button>
+        <button type="button" class="m3-nav-item" id="tabAnalysisView" data-view="analysis">
+          <span class="m3-nav-indicator" aria-hidden="true">
+            <svg class="m3-nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M18 20V10M12 20V4M6 20V14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="m3-nav-label">Analysis</span>
+        </button>
+      </nav>
     </footer>
   </main>
 
@@ -1264,6 +1326,54 @@
       <button type="button" class="selfie-preview-box" id="selfiePreviewBox" aria-label="Tap to take a photo or choose from gallery">
         <span>Upload photo from camera or photo gallery</span>
       </button>
+
+      <!-- AI Meal Photo Reader Controls (shown for meal/drink tags once a photo is selected) -->
+      <div class="ai-meal-action-wrap is-hidden" id="aiMealActionWrap">
+        <button type="button" class="ai-analyze-btn" id="btnAnalyzeMealAi">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M8 1.5L9.55 6.05L14.1 7.6L9.55 9.15L8 13.7L6.45 9.15L1.9 7.6L6.45 6.05L8 1.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+          </svg>
+          <span id="btnAnalyzeMealAiText">Analyze Meal with AI</span>
+        </button>
+        <div class="ai-meal-status is-hidden" id="aiMealStatusText" role="status"></div>
+      </div>
+
+      <!-- AI Suggestion Preview Card (editable before applying to Daily Log) -->
+      <div class="ai-result-card is-hidden" id="aiMealResultBox">
+        <div class="ai-result-header">
+          <span class="ai-result-badge">AI Suggestions (Editable)</span>
+          <button type="button" class="ai-reanalyze-link" id="btnReanalyzeMealAi">Re-scan</button>
+        </div>
+
+        <label class="ai-apply-row">
+          <input type="checkbox" id="aiApplyIngredientsCheck" checked />
+          <span id="aiApplyIngredientsLabel">Fill meal ingredients</span>
+        </label>
+        <textarea
+          id="aiIngredientsPreview"
+          class="ai-ingredients-textarea"
+          rows="2"
+          placeholder="Detected ingredients..."
+          aria-label="AI detected ingredients"
+        ></textarea>
+
+        <label class="ai-apply-row">
+          <input type="checkbox" id="aiApplyNaturalCheck" checked />
+          <span>Natural / Unprocessed: <strong id="aiNaturalPreviewVal">--%</strong></span>
+        </label>
+
+        <label class="ai-apply-row">
+          <input type="checkbox" id="aiApplyNutritionCheck" checked />
+          <span>Nutrition Portion Breakdown:</span>
+        </label>
+        <div class="ai-nutrition-pills" id="aiNutritionPreviewPills">
+          <span class="ai-nut-pill"><span class="legend-dot" style="background-color:#48bb78;"></span>Greens <strong id="aiNutGreens">--%</strong></span>
+          <span class="ai-nut-pill"><span class="legend-dot" style="background-color:#ed8936;"></span>Fats <strong id="aiNutFats">--%</strong></span>
+          <span class="ai-nut-pill"><span class="legend-dot" style="background-color:#ecc94b;"></span>Grains <strong id="aiNutGrains">--%</strong></span>
+          <span class="ai-nut-pill"><span class="legend-dot" style="background-color:#ed64a6;"></span>Protein <strong id="aiNutProtein">--%</strong></span>
+        </div>
+      </div>
+
       <input
         type="text"
         id="photoCaptionInput"
@@ -1279,6 +1389,39 @@
     </div>
   </div>
 
+  <!-- AI Settings Modal (Option A: Local Gemini API Key stored on this device only) -->
+  <div class="selfie-modal-backdrop" id="aiSettingsModalBackdrop" aria-hidden="true">
+    <div class="selfie-modal ai-settings-modal" role="dialog" aria-labelledby="aiSettingsTitle">
+      <div class="row-between">
+        <span class="label-bold-12" id="aiSettingsTitle">AI Meal Photo Reader</span>
+        <button type="button" class="btn-cancel" id="btnCloseAiSettings">Close</button>
+      </div>
+      <p class="ai-settings-desc">
+        Paste your free Google Gemini API key to automatically read meal photos, detect ingredients, and suggest naturalness &amp; nutrition portions. Stored locally on this device only.
+      </p>
+      <div class="ai-key-input-wrap">
+        <input
+          type="password"
+          id="geminiApiKeyInput"
+          class="text-input-box"
+          placeholder="AIza..."
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="Gemini API Key"
+        />
+        <button type="button" class="ai-toggle-vis-btn" id="btnToggleApiKeyVis" aria-label="Show or hide API key">Show</button>
+      </div>
+      <a class="ai-key-help-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
+        Get a free Gemini API key at Google AI Studio →
+      </a>
+      <div class="fast-add-actions">
+        <button type="button" class="btn-cancel" id="btnClearApiKey">Remove Key</button>
+        <button type="button" class="btn-save" id="btnSaveApiKey">Save Key</button>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
+  <script src="analysis.js"></script>
 </body>
 </html>

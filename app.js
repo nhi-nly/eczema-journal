@@ -85,12 +85,19 @@
     }
   }
 
+  function syncOverlayBodyClass() {
+    const startOpen = Boolean(startScreenOverlay && !startScreenOverlay.classList.contains('is-hidden'));
+    const loadingOpen = Boolean(loadingScreenOverlay && !loadingScreenOverlay.classList.contains('is-hidden'));
+    document.body.classList.toggle('overlay-active', startOpen || loadingOpen);
+  }
+
   function runAlternatingLoadingTransition(userName) {
     if (!loadingScreenOverlay) return;
     clearLoadingTimers();
 
     setLoadingAnimationMode(1);
     loadingScreenOverlay.classList.remove('is-hidden');
+    syncOverlayBodyClass();
 
     loadingSequenceTimer1 = setTimeout(() => {
       setLoadingAnimationMode(2);
@@ -98,6 +105,7 @@
 
     loadingSequenceTimer2 = setTimeout(() => {
       loadingScreenOverlay.classList.add('is-hidden');
+      syncOverlayBodyClass();
       if (userName) showToast(`Welcome, ${userName}!`);
     }, 4000);
   }
@@ -111,6 +119,7 @@
   } else {
     if (startScreenOverlay) startScreenOverlay.classList.remove('is-hidden');
   }
+  syncOverlayBodyClass();
 
   if (startScreenForm) {
     startScreenForm.addEventListener('submit', (e) => {
@@ -125,6 +134,7 @@
       if (startScreenOverlay) {
         startScreenOverlay.classList.add('is-hidden');
       }
+      syncOverlayBodyClass();
       runAlternatingLoadingTransition(finalName);
     });
   }
@@ -135,8 +145,9 @@
       if (loadingScreenOverlay) loadingScreenOverlay.classList.add('is-hidden');
       if (startScreenOverlay) {
         startScreenOverlay.classList.remove('is-hidden');
+        syncOverlayBodyClass();
         if (userNameInput) {
-          userNameInput.focus();
+          userNameInput.focus({ preventScroll: true });
           userNameInput.select();
         }
       }
@@ -447,13 +458,79 @@
     nutritionPie.style.background = `conic-gradient(from 0deg, ${stops.join(', ')})`;
   }
 
+  // Per-Slider Lock State (persisted per slider so scrolling never changes locked sliders)
+  const SLIDER_LOCKS_KEY = 'ECZEMA_JOURNAL_SLIDER_LOCKS_V2';
+  let sliderLockMap = {};
+  try {
+    const rawLocks = localStorage.getItem(SLIDER_LOCKS_KEY);
+    if (rawLocks) sliderLockMap = JSON.parse(rawLocks) || {};
+  } catch (_) {
+    sliderLockMap = {};
+  }
+
+  function persistSliderLocks() {
+    try {
+      localStorage.setItem(SLIDER_LOCKS_KEY, JSON.stringify(sliderLockMap));
+    } catch (_) {}
+  }
+
+  const LOCK_SVG_LOCKED =
+    '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+    '<rect x="3.2" y="7" width="9.6" height="6.8" rx="1.8" stroke="currentColor" stroke-width="1.5"/>' +
+    '<path d="M5.4 7V5.1C5.4 3.66406 6.56406 2.5 8 2.5C9.43594 2.5 10.6 3.66406 10.6 5.1V7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' +
+    '</svg>';
+
+  const LOCK_SVG_UNLOCKED =
+    '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+    '<rect x="3.2" y="7" width="9.6" height="6.8" rx="1.8" stroke="currentColor" stroke-width="1.5"/>' +
+    '<path d="M5.4 7V5.1C5.4 3.66406 6.56406 2.5 8 2.5C9.15 2.5 10.12 3.25 10.46 4.28" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' +
+    '</svg>';
+
+  function createSliderLockButton(lockKey, onApplyState, isSmall) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = isSmall ? 'slider-item-lock-btn slider-item-lock-sm' : 'slider-item-lock-btn';
+
+    function syncVisual(locked) {
+      btn.classList.toggle('locked', locked);
+      btn.setAttribute('aria-pressed', String(locked));
+      btn.setAttribute('aria-label', locked ? 'Unlock slider' : 'Lock slider');
+      btn.title = locked ? 'Slider locked (tap to unlock)' : 'Lock slider while scrolling';
+      btn.innerHTML = locked ? LOCK_SVG_LOCKED : LOCK_SVG_UNLOCKED;
+      if (typeof onApplyState === 'function') onApplyState(locked);
+    }
+
+    syncVisual(Boolean(sliderLockMap[lockKey]));
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const nextLocked = !Boolean(sliderLockMap[lockKey]);
+      sliderLockMap[lockKey] = nextLocked;
+      persistSliderLocks();
+      syncVisual(nextLocked);
+    });
+
+    return btn;
+  }
+
   if (nutritionLegend) {
     const rows = Array.from(nutritionLegend.querySelectorAll('.legend-row'));
     rows.forEach((row) => {
       const rangeInput = row.querySelector('.nutrition-range-input');
       const pctInput = row.querySelector('.nutrition-pct-input');
+      const rowKey = row.getAttribute('data-nutrition-row') || 'row';
 
       if (rangeInput && pctInput) {
+        const lockBtn = createSliderLockButton(
+          `nutrition_${rowKey}`,
+          (locked) => {
+            rangeInput.disabled = locked;
+            rangeInput.classList.toggle('is-locked', locked);
+          },
+          true
+        );
+        rangeInput.insertAdjacentElement('afterend', lockBtn);
+
         rangeInput.addEventListener('input', () => {
           pctInput.value = rangeInput.value;
           updateNutritionPie();
@@ -505,16 +582,94 @@
     });
   });
 
-  // 8. Interactive Custom Sliders
+  // 8. Interactive Custom Sliders with Two-Way Editable Number Inputs on Every Scale
   function getSeverityInfo(pct) {
-    if (pct <= 15) return { label: `Minimal • ${pct}%`, cls: 'minimal' };
-    if (pct <= 25) return { label: `Mild • ${pct}%`, cls: '' };
-    if (pct <= 45) return { label: `Low • ${pct}%`, cls: '' };
-    if (pct <= 70) return { label: `Moderate • ${pct}%`, cls: 'moderate' };
-    return { label: `Severe • ${pct}%`, cls: 'moderate' };
+    if (pct <= 15) return { word: 'Minimal', label: `Minimal • ${pct}%`, cls: 'minimal' };
+    if (pct <= 25) return { word: 'Mild', label: `Mild • ${pct}%`, cls: '' };
+    if (pct <= 45) return { word: 'Low', label: `Low • ${pct}%`, cls: '' };
+    if (pct <= 70) return { word: 'Moderate', label: `Moderate • ${pct}%`, cls: 'moderate' };
+    return { word: 'Severe', label: `Severe • ${pct}%`, cls: 'moderate' };
   }
 
-  function setSliderValue(track, numericVal) {
+  function ensureScaleNumberInput(track) {
+    if (track._scaleNumberInput) return track._scaleNumberInput;
+
+    const min = parseFloat(track.getAttribute('data-min') || '0');
+    const max = parseFloat(track.getAttribute('data-max') || '100');
+    const val = Math.round(parseFloat(track.getAttribute('data-value') || String(min)));
+    const type = track.getAttribute('data-slider');
+    const unit = type === 'roomTemp' ? '°C' : '%';
+
+    let hostEl = null;
+    if (type === 'eatingHabits') hostEl = document.getElementById('eatingHabitsValue');
+    else if (type === 'naturalIngredients') hostEl = document.getElementById('naturalIngredientsValue');
+    else if (type === 'exerciseIntensity') hostEl = document.getElementById('exerciseIntensityValue');
+    else if (type === 'breathability') hostEl = document.getElementById('breathabilityValue');
+    else if (type === 'roomTemp') hostEl = document.getElementById('roomTempValue');
+    else if (type === 'humidity') hostEl = document.getElementById('humidityValue');
+    else if (type === 'symptom') {
+      const badgeId = track.getAttribute('data-badge-id');
+      hostEl = badgeId ? document.getElementById(badgeId) : null;
+    }
+
+    if (!hostEl) return null;
+
+    hostEl.innerHTML = '';
+    const statusTextSpan = document.createElement('span');
+    statusTextSpan.className = 'scale-status-text';
+
+    const inputWrap = document.createElement('span');
+    inputWrap.className = 'scale-number-input-wrap';
+
+    const numInput = document.createElement('input');
+    numInput.type = 'number';
+    numInput.className = 'scale-number-input';
+    numInput.min = String(min);
+    numInput.max = String(max);
+    numInput.value = String(val);
+    numInput.setAttribute('aria-label', `${type || 'scale'} numeric value`);
+
+    const unitSpan = document.createElement('span');
+    unitSpan.className = 'scale-unit-symbol';
+    unitSpan.textContent = unit;
+
+    inputWrap.appendChild(numInput);
+    inputWrap.appendChild(unitSpan);
+
+    hostEl.classList.add('scale-value-group');
+    hostEl.appendChild(statusTextSpan);
+    hostEl.appendChild(inputWrap);
+
+    // Stop click propagation so tapping the number box inside a badge/header doesn't trigger parent handlers
+    inputWrap.addEventListener('click', (e) => e.stopPropagation());
+    inputWrap.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+    numInput.addEventListener('input', () => {
+      if (numInput.value === '') return;
+      let parsed = parseFloat(numInput.value);
+      if (isNaN(parsed)) return;
+      parsed = Math.max(min, Math.min(max, parsed));
+      setSliderValue(track, parsed, true);
+      saveCurrentDayLog();
+    });
+
+    numInput.addEventListener('blur', () => {
+      let parsed = parseFloat(numInput.value);
+      if (isNaN(parsed)) parsed = min;
+      parsed = Math.max(min, Math.min(max, parsed));
+      numInput.value = String(Math.round(parsed));
+      setSliderValue(track, parsed, true);
+      saveCurrentDayLog();
+    });
+
+    track._scaleNumberInput = numInput;
+    track._scaleStatusSpan = statusTextSpan;
+    track._scaleHostEl = hostEl;
+    return numInput;
+  }
+
+  function setSliderValue(track, numericVal, skipInputSync) {
+    ensureScaleNumberInput(track);
     const min = parseFloat(track.getAttribute('data-min') || '0');
     const max = parseFloat(track.getAttribute('data-max') || '100');
     const clamped = Math.max(min, Math.min(max, numericVal));
@@ -531,63 +686,94 @@
         thumb.style.left = `calc(${(ratio * 100).toFixed(1)}% - ${(ratio * 24).toFixed(1)}px)`;
       }
     }
-    updateSliderOutput(track, ratio);
+    updateSliderOutput(track, ratio, skipInputSync);
   }
 
-  function updateSliderOutput(track, ratio) {
+  function updateSliderOutput(track, ratio, skipInputSync) {
+    ensureScaleNumberInput(track);
     const min = parseFloat(track.getAttribute('data-min') || '0');
     const max = parseFloat(track.getAttribute('data-max') || '100');
     const val = Math.round(min + ratio * (max - min));
     track.setAttribute('data-value', String(val));
 
-    const type = track.getAttribute('data-slider');
-    if (type === 'eatingHabits') {
-      const el = document.getElementById('eatingHabitsValue');
-      if (el) {
-        if (val === 0) el.textContent = 'Not set';
-        else if (val < 35) el.textContent = 'Liquid paste';
-        else if (val < 60) el.textContent = 'Semi-soft';
-        else el.textContent = 'Mostly chunks';
-      }
-    } else if (type === 'naturalIngredients') {
-      const el = document.getElementById('naturalIngredientsValue');
-      if (el) el.textContent = `${val}%`;
-    } else if (type === 'exerciseIntensity') {
-      const el = document.getElementById('exerciseIntensityValue');
-      if (el) {
-        if (val === 0) el.textContent = 'Not set';
-        else if (val < 25) el.textContent = 'Light (No sweat)';
-        else if (val < 55) el.textContent = 'Gentle (Light sweat)';
-        else if (val < 80) el.textContent = 'Moderate (Sweating)';
-        else el.textContent = 'Intense (Heavy sweat)';
-      }
-    } else if (type === 'breathability') {
-      const el = document.getElementById('breathabilityValue');
-      if (el) el.textContent = `${val}%`;
-    } else if (type === 'roomTemp') {
-      const el = document.getElementById('roomTempValue');
-      if (el) el.textContent = `${val}°C`;
-    } else if (type === 'humidity') {
-      const el = document.getElementById('humidityValue');
-      if (el) {
-        const status = val < 40 ? 'Dry' : val <= 60 ? 'Optimal' : 'Humid';
-        el.textContent = `${val}% (${status})`;
-      }
-    } else if (type === 'symptom') {
-      const badgeId = track.getAttribute('data-badge-id');
-      const badge = badgeId ? document.getElementById(badgeId) : null;
-      if (badge) {
-        const info = getSeverityInfo(val);
-        badge.textContent = info.label;
-        badge.classList.remove('moderate', 'minimal');
-        if (info.cls) badge.classList.add(info.cls);
-      }
+    if (track._scaleNumberInput && !skipInputSync) {
+      track._scaleNumberInput.value = String(val);
     }
+
+    const statusSpan = track._scaleStatusSpan;
+    const hostEl = track._scaleHostEl;
+    const type = track.getAttribute('data-slider');
+
+    if (type === 'eatingHabits' && statusSpan) {
+      if (val === 0) statusSpan.textContent = 'Not set';
+      else if (val < 35) statusSpan.textContent = 'Liquid paste';
+      else if (val < 60) statusSpan.textContent = 'Semi-soft';
+      else statusSpan.textContent = 'Mostly chunks';
+    } else if (type === 'naturalIngredients' && statusSpan) {
+      statusSpan.textContent = '';
+    } else if (type === 'exerciseIntensity' && statusSpan) {
+      if (val === 0) statusSpan.textContent = 'Not set';
+      else if (val < 25) statusSpan.textContent = 'Light (No sweat)';
+      else if (val < 55) statusSpan.textContent = 'Gentle (Light sweat)';
+      else if (val < 80) statusSpan.textContent = 'Moderate (Sweating)';
+      else statusSpan.textContent = 'Intense (Heavy sweat)';
+    } else if (type === 'breathability' && statusSpan) {
+      statusSpan.textContent = '';
+    } else if (type === 'roomTemp' && statusSpan) {
+      statusSpan.textContent = '';
+    } else if (type === 'humidity' && statusSpan) {
+      const status = val < 40 ? 'Dry' : val <= 60 ? 'Optimal' : 'Humid';
+      statusSpan.textContent = `(${status})`;
+    } else if (type === 'symptom' && statusSpan && hostEl) {
+      const info = getSeverityInfo(val);
+      statusSpan.textContent = `${info.word} •`;
+      hostEl.classList.remove('moderate', 'minimal');
+      if (info.cls) hostEl.classList.add(info.cls);
+    }
+  }
+
+  let sliderLockAutoIdx = 0;
+
+  function getTrackLockKey(track) {
+    if (track.dataset.lockKey) return track.dataset.lockKey;
+    const type = track.getAttribute('data-slider') || 'slider';
+    const badgeId = track.getAttribute('data-badge-id');
+    const customCard = track.closest('.custom-symptom-card');
+    const customUid = customCard ? customCard.getAttribute('data-custom-symptom-id') : null;
+    const key = customUid
+      ? `custom_${customUid}`
+      : badgeId
+        ? `${type}_${badgeId}`
+        : `${type}_${sliderLockAutoIdx++}`;
+    track.dataset.lockKey = key;
+    return key;
   }
 
   function bindSlider(track) {
     if (track.dataset.boundSlider === 'true') return;
     track.dataset.boundSlider = 'true';
+
+    // Wrap slider track in a flex row and add an individual lock button right next to it
+    const lockKey = getTrackLockKey(track);
+    if (!track.parentElement || !track.parentElement.classList.contains('slider-track-row')) {
+      const rowWrap = document.createElement('div');
+      rowWrap.className = 'slider-track-row';
+      track.parentNode.insertBefore(rowWrap, track);
+      rowWrap.appendChild(track);
+      const lockBtn = createSliderLockButton(
+        lockKey,
+        (locked) => {
+          track._isLocked = locked;
+          track.classList.toggle('is-locked', locked);
+        },
+        false
+      );
+      rowWrap.appendChild(lockBtn);
+    }
+
+    ensureScaleNumberInput(track);
+    const initialVal = parseFloat(track.getAttribute('data-value') || track.getAttribute('data-min') || '0');
+    setSliderValue(track, initialVal, false);
 
     const thumb = track.querySelector('.slider-thumb');
     if (!thumb) return;
@@ -601,17 +787,18 @@
       left = Math.max(0, Math.min(maxLeft, left));
       thumb.style.left = `${left.toFixed(2)}px`;
       const ratio = left / maxLeft;
-      updateSliderOutput(track, ratio);
+      updateSliderOutput(track, ratio, false);
     }
 
     track.addEventListener('pointerdown', (e) => {
+      if (track._isLocked) return;
       dragging = true;
       track.setPointerCapture(e.pointerId);
       setFromClientX(e.clientX);
     });
 
     track.addEventListener('pointermove', (e) => {
-      if (!dragging) return;
+      if (!dragging || track._isLocked) return;
       setFromClientX(e.clientX);
     });
 
@@ -624,6 +811,14 @@
   }
 
   document.querySelectorAll('.slider-track').forEach(bindSlider);
+
+  // Food texture after chewing dropdown listener
+  const eatingHabitsSelect = document.getElementById('eatingHabitsSelect');
+  if (eatingHabitsSelect) {
+    eatingHabitsSelect.addEventListener('change', () => {
+      saveCurrentDayLog();
+    });
+  }
 
   // 9. Chips / Pills Toggle, Dynamic Med Dosage Timing Table & Remove from List
   const dosageTimingTable = document.getElementById('dosageTimingTable');
@@ -1046,12 +1241,25 @@
     syncSuggestionsForWrap(parentWrap, true);
   }
 
-  // 10. Show / Hide & Keep Focus Helpers for All "Add" Boxes
+  // 10. Show / Hide & Keep Focus in Current Section Without Jumping
+  function focusWithoutJumping(inputEl) {
+    if (!inputEl) return;
+    const savedX = window.scrollX;
+    const savedY = window.scrollY;
+    try {
+      inputEl.focus({ preventScroll: true });
+    } catch (_) {
+      inputEl.focus();
+    }
+    window.scrollTo(savedX, savedY);
+  }
+
   function bindOpenAddBtn(btn) {
     if (btn.dataset.boundOpenAdd === 'true') return;
     btn.dataset.boundOpenAdd = 'true';
 
     btn.addEventListener('click', () => {
+      const savedY = window.scrollY;
       const addCardId = btn.getAttribute('data-open-add');
       const addCard = addCardId ? document.getElementById(addCardId) : null;
       if (addCard) {
@@ -1075,10 +1283,8 @@
 
       const targetId = btn.getAttribute('data-focus-target');
       const input = targetId ? document.getElementById(targetId) : null;
-      if (input) {
-        input.focus();
-        input.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
+      window.scrollTo(window.scrollX, savedY);
+      focusWithoutJumping(input);
     });
   }
 
@@ -1122,17 +1328,18 @@
     });
   }
 
-  // 11. Save Handlers for Fast Add Cards (Keeps input/section in focus after adding/saving)
+  // 11. Save Handlers for Fast Add Cards (Stays focused in current section without jumping)
   // 11a. Save Medication
   const btnSaveMed = document.getElementById('btnSaveMed');
   if (btnSaveMed) {
     btnSaveMed.addEventListener('click', () => {
+      const savedY = window.scrollY;
       const nameInput = document.getElementById('medNameInput');
       const doseInput = document.getElementById('medDoseInput');
       const unitInput = document.getElementById('medUnitInput');
       const name = nameInput ? nameInput.value.trim() : '';
       if (!name) {
-        if (nameInput) nameInput.focus();
+        focusWithoutJumping(nameInput);
         return;
       }
       const dose = doseInput ? doseInput.value.trim() : '';
@@ -1152,14 +1359,12 @@
         bindPrefixChip(chip);
         updateMedProtocolsCount();
       }
-      if (nameInput) {
-        nameInput.value = '';
-        nameInput.focus();
-        nameInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
+      if (nameInput) nameInput.value = '';
       if (doseInput) doseInput.value = '';
       if (unitInput) unitInput.value = '';
       saveCurrentDayLog();
+      window.scrollTo(window.scrollX, savedY);
+      focusWithoutJumping(nameInput);
       showToast(`Added ${fullLabel}`);
     });
     bindEnterToSave(['medNameInput', 'medDoseInput', 'medUnitInput'], btnSaveMed);
@@ -1169,11 +1374,12 @@
   const btnSaveTopical = document.getElementById('btnSaveTopical');
   if (btnSaveTopical) {
     btnSaveTopical.addEventListener('click', () => {
+      const savedY = window.scrollY;
       const nameInput = document.getElementById('topicalNameInput');
       const catInput = document.getElementById('topicalCategoryInput');
       const name = nameInput ? nameInput.value.trim() : '';
       if (!name) {
-        if (nameInput) nameInput.focus();
+        focusWithoutJumping(nameInput);
         return;
       }
       const cat = catInput ? catInput.value : '';
@@ -1195,12 +1401,10 @@
         wrap.insertBefore(chip, addBtn);
         bindPrefixChip(chip);
       }
-      if (nameInput) {
-        nameInput.value = '';
-        nameInput.focus();
-        nameInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
+      if (nameInput) nameInput.value = '';
       saveCurrentDayLog();
+      window.scrollTo(window.scrollX, savedY);
+      focusWithoutJumping(nameInput);
       showToast(`Added ${name}`);
     });
     bindEnterToSave(['topicalNameInput'], btnSaveTopical);
@@ -1210,10 +1414,11 @@
   const btnSaveExercise = document.getElementById('btnSaveExercise');
   if (btnSaveExercise) {
     btnSaveExercise.addEventListener('click', () => {
+      const savedY = window.scrollY;
       const nameInput = document.getElementById('exerciseNameInput');
       const name = nameInput ? nameInput.value.trim() : '';
       if (!name) {
-        if (nameInput) nameInput.focus();
+        focusWithoutJumping(nameInput);
         return;
       }
       const wrap = document.getElementById('exerciseChipsWrap');
@@ -1228,12 +1433,10 @@
         wrap.insertBefore(chip, addBtn);
         bindPrefixChip(chip);
       }
-      if (nameInput) {
-        nameInput.value = '';
-        nameInput.focus();
-        nameInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
+      if (nameInput) nameInput.value = '';
       saveCurrentDayLog();
+      window.scrollTo(window.scrollX, savedY);
+      focusWithoutJumping(nameInput);
       showToast(`Added exercise: ${name}`);
     });
     bindEnterToSave(['exerciseNameInput'], btnSaveExercise);
@@ -1243,10 +1446,11 @@
   const btnSaveMaterial = document.getElementById('btnSaveMaterial');
   if (btnSaveMaterial) {
     btnSaveMaterial.addEventListener('click', () => {
+      const savedY = window.scrollY;
       const nameInput = document.getElementById('materialNameInput');
       const name = nameInput ? nameInput.value.trim() : '';
       if (!name) {
-        if (nameInput) nameInput.focus();
+        focusWithoutJumping(nameInput);
         return;
       }
       const wrap = document.getElementById('fabricsChipsWrap');
@@ -1261,12 +1465,10 @@
         wrap.insertBefore(chip, addBtn);
         bindPrefixChip(chip);
       }
-      if (nameInput) {
-        nameInput.value = '';
-        nameInput.focus();
-        nameInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
+      if (nameInput) nameInput.value = '';
       saveCurrentDayLog();
+      window.scrollTo(window.scrollX, savedY);
+      focusWithoutJumping(nameInput);
       showToast(`Added ${name}`);
     });
     bindEnterToSave(['materialNameInput'], btnSaveMaterial);
@@ -1276,10 +1478,11 @@
   const btnSaveLoad = document.getElementById('btnSaveLoad');
   if (btnSaveLoad) {
     btnSaveLoad.addEventListener('click', () => {
+      const savedY = window.scrollY;
       const nameInput = document.getElementById('loadNameInput');
       const name = nameInput ? nameInput.value.trim() : '';
       if (!name) {
-        if (nameInput) nameInput.focus();
+        focusWithoutJumping(nameInput);
         return;
       }
       const wrap = document.getElementById('loadChipsWrap');
@@ -1294,29 +1497,28 @@
         wrap.insertBefore(chip, addBtn);
         bindPrefixChip(chip);
       }
-      if (nameInput) {
-        nameInput.value = '';
-        nameInput.focus();
-        nameInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
+      if (nameInput) nameInput.value = '';
       saveCurrentDayLog();
+      window.scrollTo(window.scrollX, savedY);
+      focusWithoutJumping(nameInput);
       showToast(`Added load: ${name}`);
     });
     bindEnterToSave(['loadNameInput'], btnSaveLoad);
   }
 
-  // 11f. Save Specific Area for Each Symptom Card (Keeps input focused)
+  // 11f. Save Specific Area for Each Symptom Card (Stays focused in current section)
   function bindSaveAreaBtn(btn) {
     if (btn.dataset.boundSaveArea === 'true') return;
     btn.dataset.boundSaveArea = 'true';
 
     const inputId = btn.getAttribute('data-area-input');
     const handleSave = () => {
+      const savedY = window.scrollY;
       const wrapId = btn.getAttribute('data-zone-wrap');
       const areaInput = inputId ? document.getElementById(inputId) : null;
       const name = areaInput ? areaInput.value.trim() : '';
       if (!name) {
-        if (areaInput) areaInput.focus();
+        focusWithoutJumping(areaInput);
         return;
       }
       const wrap = wrapId ? document.getElementById(wrapId) : null;
@@ -1331,12 +1533,10 @@
         wrap.insertBefore(chip, addBtn);
         bindZoneChip(chip);
       }
-      if (areaInput) {
-        areaInput.value = '';
-        areaInput.focus();
-        areaInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
+      if (areaInput) areaInput.value = '';
       saveCurrentDayLog();
+      window.scrollTo(window.scrollX, savedY);
+      focusWithoutJumping(areaInput);
       showToast(`Added body zone: ${name}`);
     };
 
@@ -1455,19 +1655,18 @@
   const btnSaveSymptom = document.getElementById('btnSaveSymptom');
   if (btnSaveSymptom) {
     btnSaveSymptom.addEventListener('click', () => {
+      const savedY = window.scrollY;
       const symInput = document.getElementById('symptomNameInput');
       const name = symInput ? symInput.value.trim() : '';
       if (!name) {
-        if (symInput) symInput.focus();
+        focusWithoutJumping(symInput);
         return;
       }
       createCustomSymptomCard({ name, value: 0 });
-      if (symInput) {
-        symInput.value = '';
-        symInput.focus();
-        symInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
+      if (symInput) symInput.value = '';
       saveCurrentDayLog();
+      window.scrollTo(window.scrollX, savedY);
+      focusWithoutJumping(symInput);
       showToast(`Added symptom track: ${name}`);
     });
     bindEnterToSave(['symptomNameInput'], btnSaveSymptom);
@@ -1596,8 +1795,7 @@
 
     customOthersList.appendChild(card);
     if (focusNote && noteInput) {
-      noteInput.focus();
-      noteInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      focusWithoutJumping(noteInput);
     }
     return card;
   }
@@ -1605,10 +1803,11 @@
   const btnSaveOtherSection = document.getElementById('btnSaveOtherSection');
   if (btnSaveOtherSection) {
     btnSaveOtherSection.addEventListener('click', () => {
+      const savedY = window.scrollY;
       const secInput = document.getElementById('otherSectionNameInput');
       const name = secInput ? secInput.value.trim() : '';
       if (!name) {
-        if (secInput) secInput.focus();
+        focusWithoutJumping(secInput);
         return;
       }
       createCustomOtherSectionCard(
@@ -1620,15 +1819,13 @@
         false
       );
 
-      if (secInput) {
-        secInput.value = '';
-        secInput.focus();
-        secInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
+      if (secInput) secInput.value = '';
       pendingNewSectionEmoji = null;
       renderTriggerIcon(btnPickIcon, null);
       if (emojiPickerPopover) emojiPickerPopover.classList.add('is-hidden');
       saveCurrentDayLog();
+      window.scrollTo(window.scrollX, savedY);
+      focusWithoutJumping(secInput);
       showToast(`Added section: ${name}`);
     });
     bindEnterToSave(['otherSectionNameInput'], btnSaveOtherSection);
@@ -1740,12 +1937,406 @@
     });
   }
 
+  // =========================================================================
+  // 13b. AI Meal Photo Reader (Option A: Local Gemini API Key, proxy-ready for Option B)
+  // =========================================================================
+  const GEMINI_API_KEY_STORAGE = 'ECZEMA_JOURNAL_GEMINI_API_KEY_V1';
+  const GEMINI_MODEL = 'gemini-2.5-flash';
+  // To migrate to Option B (Cloudflare Worker / serverless proxy) later, set this URL:
+  const AI_MEAL_PROXY_URL = '';
+
+  const MEAL_TAG_TO_FIELDS = {
+    Breakfast: { noteId: 'mealNoteBreakfast', checkId: 'checkMealBreakfast' },
+    Lunch: { noteId: 'mealNoteLunch', checkId: 'checkMealLunch' },
+    Dinner: { noteId: 'mealNoteDinner', checkId: 'checkMealDinner' },
+    Snacks: { noteId: 'mealNoteSnacks', checkId: 'checkMealSnacks' },
+    Drinks: { noteId: 'mealNoteDrinks', checkId: 'checkMealDrinks' }
+  };
+
+  const btnOpenAiSettings = document.getElementById('btnOpenAiSettings');
+  const aiKeyStatusDot = document.getElementById('aiKeyStatusDot');
+  const aiSettingsModalBackdrop = document.getElementById('aiSettingsModalBackdrop');
+  const btnCloseAiSettings = document.getElementById('btnCloseAiSettings');
+  const geminiApiKeyInput = document.getElementById('geminiApiKeyInput');
+  const btnToggleApiKeyVis = document.getElementById('btnToggleApiKeyVis');
+  const btnSaveApiKey = document.getElementById('btnSaveApiKey');
+  const btnClearApiKey = document.getElementById('btnClearApiKey');
+
+  const aiMealActionWrap = document.getElementById('aiMealActionWrap');
+  const btnAnalyzeMealAi = document.getElementById('btnAnalyzeMealAi');
+  const btnAnalyzeMealAiText = document.getElementById('btnAnalyzeMealAiText');
+  const aiMealStatusText = document.getElementById('aiMealStatusText');
+  const aiMealResultBox = document.getElementById('aiMealResultBox');
+  const btnReanalyzeMealAi = document.getElementById('btnReanalyzeMealAi');
+  const aiApplyIngredientsCheck = document.getElementById('aiApplyIngredientsCheck');
+  const aiApplyIngredientsLabel = document.getElementById('aiApplyIngredientsLabel');
+  const aiIngredientsPreview = document.getElementById('aiIngredientsPreview');
+  const aiApplyNaturalCheck = document.getElementById('aiApplyNaturalCheck');
+  const aiNaturalPreviewVal = document.getElementById('aiNaturalPreviewVal');
+  const aiApplyNutritionCheck = document.getElementById('aiApplyNutritionCheck');
+  const aiNutGreens = document.getElementById('aiNutGreens');
+  const aiNutFats = document.getElementById('aiNutFats');
+  const aiNutGrains = document.getElementById('aiNutGrains');
+  const aiNutProtein = document.getElementById('aiNutProtein');
+
+  let pendingAiMealResult = null;
+  let resumeAiAfterKeySave = false;
+
+  function getSavedGeminiKey() {
+    try {
+      return (localStorage.getItem(GEMINI_API_KEY_STORAGE) || '').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function refreshAiKeyIndicator() {
+    if (!aiKeyStatusDot) return;
+    const hasKey = Boolean(AI_MEAL_PROXY_URL || getSavedGeminiKey());
+    aiKeyStatusDot.classList.toggle('configured', hasKey);
+  }
+  refreshAiKeyIndicator();
+
+  function openAiSettingsModal(autoResume) {
+    if (!aiSettingsModalBackdrop) return;
+    resumeAiAfterKeySave = Boolean(autoResume);
+    if (geminiApiKeyInput) {
+      geminiApiKeyInput.value = getSavedGeminiKey();
+      geminiApiKeyInput.type = 'password';
+    }
+    if (btnToggleApiKeyVis) btnToggleApiKeyVis.textContent = 'Show';
+    aiSettingsModalBackdrop.classList.add('open');
+    aiSettingsModalBackdrop.setAttribute('aria-hidden', 'false');
+    if (geminiApiKeyInput) {
+      setTimeout(() => geminiApiKeyInput.focus(), 80);
+    }
+  }
+
+  function closeAiSettingsModal() {
+    if (!aiSettingsModalBackdrop) return;
+    aiSettingsModalBackdrop.classList.remove('open');
+    aiSettingsModalBackdrop.setAttribute('aria-hidden', 'true');
+  }
+
+  if (btnOpenAiSettings) {
+    btnOpenAiSettings.addEventListener('click', () => openAiSettingsModal(false));
+  }
+  if (btnCloseAiSettings) {
+    btnCloseAiSettings.addEventListener('click', () => {
+      resumeAiAfterKeySave = false;
+      closeAiSettingsModal();
+    });
+  }
+  if (aiSettingsModalBackdrop) {
+    aiSettingsModalBackdrop.addEventListener('click', (e) => {
+      if (e.target === aiSettingsModalBackdrop) {
+        resumeAiAfterKeySave = false;
+        closeAiSettingsModal();
+      }
+    });
+  }
+  if (btnToggleApiKeyVis && geminiApiKeyInput) {
+    btnToggleApiKeyVis.addEventListener('click', () => {
+      const showing = geminiApiKeyInput.type === 'text';
+      geminiApiKeyInput.type = showing ? 'password' : 'text';
+      btnToggleApiKeyVis.textContent = showing ? 'Show' : 'Hide';
+    });
+  }
+  if (btnSaveApiKey && geminiApiKeyInput) {
+    btnSaveApiKey.addEventListener('click', () => {
+      const key = geminiApiKeyInput.value.trim();
+      if (!key) {
+        showToast('Please paste your Gemini API key first');
+        return;
+      }
+      try {
+        localStorage.setItem(GEMINI_API_KEY_STORAGE, key);
+      } catch (_) {}
+      refreshAiKeyIndicator();
+      const shouldResume = resumeAiAfterKeySave;
+      resumeAiAfterKeySave = false;
+      closeAiSettingsModal();
+      showToast('Gemini API key saved locally');
+      if (shouldResume && pendingPhotoDataUrl) {
+        runMealPhotoAnalysis();
+      }
+    });
+  }
+  if (btnClearApiKey) {
+    btnClearApiKey.addEventListener('click', () => {
+      try {
+        localStorage.removeItem(GEMINI_API_KEY_STORAGE);
+      } catch (_) {}
+      if (geminiApiKeyInput) geminiApiKeyInput.value = '';
+      refreshAiKeyIndicator();
+      resumeAiAfterKeySave = false;
+      closeAiSettingsModal();
+      showToast('Gemini API key removed');
+    });
+  }
+
+  function isMealPhotoTag(tag) {
+    return Boolean(MEAL_TAG_TO_FIELDS[tag]);
+  }
+
+  function resetAiMealUI() {
+    pendingAiMealResult = null;
+    if (aiMealResultBox) aiMealResultBox.classList.add('is-hidden');
+    if (aiMealStatusText) {
+      aiMealStatusText.textContent = '';
+      aiMealStatusText.classList.add('is-hidden');
+      aiMealStatusText.classList.remove('error');
+    }
+    if (btnAnalyzeMealAi) btnAnalyzeMealAi.disabled = false;
+    if (btnAnalyzeMealAiText) btnAnalyzeMealAiText.textContent = 'Analyze Meal with AI';
+    updateAiMealActionVisibility();
+  }
+
+  function updateAiMealActionVisibility() {
+    if (!aiMealActionWrap) return;
+    const showAction = isMealPhotoTag(selectedModalTag) && Boolean(pendingPhotoDataUrl);
+    aiMealActionWrap.classList.toggle('is-hidden', !showAction);
+    if (aiApplyIngredientsLabel) {
+      aiApplyIngredientsLabel.textContent = `Fill ${selectedModalTag} ingredients`;
+    }
+    if (!showAction && aiMealResultBox) {
+      aiMealResultBox.classList.add('is-hidden');
+    }
+  }
+
+  function normalizeNutritionResult(nut) {
+    const raw = {
+      greens: Math.max(0, Math.min(100, Math.round(Number(nut && nut.greens) || 0))),
+      fats: Math.max(0, Math.min(100, Math.round(Number(nut && nut.fats) || 0))),
+      grains: Math.max(0, Math.min(100, Math.round(Number(nut && nut.grains) || 0))),
+      protein: Math.max(0, Math.min(100, Math.round(Number(nut && nut.protein) || 0)))
+    };
+    const sum = raw.greens + raw.fats + raw.grains + raw.protein;
+    if (sum > 0 && sum !== 100) {
+      raw.greens = Math.round((raw.greens / sum) * 100);
+      raw.fats = Math.round((raw.fats / sum) * 100);
+      raw.grains = Math.round((raw.grains / sum) * 100);
+      raw.protein = Math.max(0, 100 - raw.greens - raw.fats - raw.grains);
+    }
+    return raw;
+  }
+
+  async function analyzeMealPhotoWithAI(dataUrl, mealTag) {
+    const match = /^data:([^;]+);base64,(.+)$/.exec(dataUrl || '');
+    if (!match) throw new Error('Invalid image format.');
+    const mimeType = match[1];
+    const imageBase64 = match[2];
+
+    // Option B path (future Cloudflare Worker / serverless proxy)
+    if (AI_MEAL_PROXY_URL) {
+      const resp = await fetch(AI_MEAL_PROXY_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64, mimeType, mealTag })
+      });
+      if (!resp.ok) throw new Error(`Proxy error (${resp.status})`);
+      return await resp.json();
+    }
+
+    // Option A path (direct Gemini API with user's local key)
+    const apiKey = getSavedGeminiKey();
+    if (!apiKey) {
+      throw new Error('NO_API_KEY');
+    }
+
+    const promptText =
+      `You are a nutrition assistant for an eczema food journal. Analyze this ${mealTag || 'meal'} photo and return ONLY valid JSON with these exact keys:\n` +
+      `{\n` +
+      `  "ingredients": "concise comma-separated list of visible ingredients and foods",\n` +
+      `  "naturalness_pct": integer from 0 to 100 estimating how whole/unprocessed the meal is (100 = completely whole/natural, 0 = ultra-processed),\n` +
+      `  "nutrition": {\n` +
+      `    "greens": integer 0-100 (vegetables, leafy greens, fruits, herbs),\n` +
+      `    "fats": integer 0-100 (healthy oils, avocado, nuts, seeds, butter),\n` +
+      `    "grains": integer 0-100 (rice, oats, bread, pasta, potatoes, carbs),\n` +
+      `    "protein": integer 0-100 (meat, fish, eggs, tofu, legumes, dairy)\n` +
+      `  }\n` +
+      `}\n` +
+      `The four nutrition numbers should sum to 100. If it is a drink, estimate its ingredients and naturalness_pct accurately.`;
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: promptText },
+              {
+                inlineData: {
+                  mimeType,
+                  data: imageBase64
+                }
+              }
+            ]
+          }
+        ],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json'
+        }
+      })
+    });
+
+    if (!response.ok) {
+      let errDetail = `API error (${response.status})`;
+      try {
+        const errJson = await response.json();
+        if (errJson && errJson.error && errJson.error.message) {
+          errDetail = errJson.error.message;
+        }
+      } catch (_) {}
+      throw new Error(errDetail);
+    }
+
+    const payload = await response.json();
+    const rawText =
+      payload &&
+      payload.candidates &&
+      payload.candidates[0] &&
+      payload.candidates[0].content &&
+      payload.candidates[0].content.parts &&
+      payload.candidates[0].content.parts.map((p) => p.text || '').join('').trim();
+
+    if (!rawText) throw new Error('AI returned an empty response.');
+
+    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    const parsed = JSON.parse(cleaned);
+
+    return {
+      ingredients: String(parsed.ingredients || '').trim(),
+      naturalness_pct: Math.max(0, Math.min(100, Math.round(Number(parsed.naturalness_pct) || 0))),
+      nutrition: normalizeNutritionResult(parsed.nutrition)
+    };
+  }
+
+  async function runMealPhotoAnalysis() {
+    if (!pendingPhotoDataUrl) {
+      showToast('Please upload a meal photo first');
+      return;
+    }
+    if (!AI_MEAL_PROXY_URL && !getSavedGeminiKey()) {
+      openAiSettingsModal(true);
+      return;
+    }
+
+    if (btnAnalyzeMealAi) btnAnalyzeMealAi.disabled = true;
+    if (btnAnalyzeMealAiText) btnAnalyzeMealAiText.textContent = 'Analyzing meal photo...';
+    if (aiMealStatusText) {
+      aiMealStatusText.textContent = 'Reading ingredients & estimating nutrition...';
+      aiMealStatusText.classList.remove('is-hidden', 'error');
+    }
+
+    try {
+      const result = await analyzeMealPhotoWithAI(pendingPhotoDataUrl, selectedModalTag);
+      pendingAiMealResult = result;
+
+      if (aiIngredientsPreview) aiIngredientsPreview.value = result.ingredients || '';
+      if (aiNaturalPreviewVal) aiNaturalPreviewVal.textContent = `${result.naturalness_pct}%`;
+      if (aiNutGreens) aiNutGreens.textContent = `${result.nutrition.greens}%`;
+      if (aiNutFats) aiNutFats.textContent = `${result.nutrition.fats}%`;
+      if (aiNutGrains) aiNutGrains.textContent = `${result.nutrition.grains}%`;
+      if (aiNutProtein) aiNutProtein.textContent = `${result.nutrition.protein}%`;
+
+      if (aiApplyIngredientsCheck) aiApplyIngredientsCheck.checked = Boolean(result.ingredients);
+      if (aiApplyNaturalCheck) aiApplyNaturalCheck.checked = true;
+      if (aiApplyNutritionCheck) {
+        const hasNut =
+          result.nutrition.greens + result.nutrition.fats + result.nutrition.grains + result.nutrition.protein > 0;
+        aiApplyNutritionCheck.checked = hasNut;
+      }
+
+      if (photoCaptionInput && !photoCaptionInput.value.trim() && result.ingredients) {
+        photoCaptionInput.value = result.ingredients.slice(0, 60);
+      }
+
+      if (aiMealResultBox) aiMealResultBox.classList.remove('is-hidden');
+      if (aiMealStatusText) aiMealStatusText.classList.add('is-hidden');
+      if (btnAnalyzeMealAiText) btnAnalyzeMealAiText.textContent = 'Analyzed with AI';
+    } catch (err) {
+      if (err && err.message === 'NO_API_KEY') {
+        openAiSettingsModal(true);
+      } else if (aiMealStatusText) {
+        aiMealStatusText.textContent = `Could not analyze photo: ${err.message || 'Unknown error'}`;
+        aiMealStatusText.classList.remove('is-hidden');
+        aiMealStatusText.classList.add('error');
+      }
+      if (btnAnalyzeMealAiText) btnAnalyzeMealAiText.textContent = 'Analyze Meal with AI';
+    } finally {
+      if (btnAnalyzeMealAi) btnAnalyzeMealAi.disabled = false;
+    }
+  }
+
+  function applyPendingAiMealSuggestions(mealTag) {
+    if (!pendingAiMealResult) return false;
+    let appliedAny = false;
+
+    // 1. Fill meal ingredients & check meal off
+    if (aiApplyIngredientsCheck && aiApplyIngredientsCheck.checked) {
+      const editedIngredients = aiIngredientsPreview
+        ? aiIngredientsPreview.value.trim()
+        : pendingAiMealResult.ingredients;
+      const fields = MEAL_TAG_TO_FIELDS[mealTag];
+      if (fields && editedIngredients) {
+        const noteEl = document.getElementById(fields.noteId);
+        const checkEl = document.getElementById(fields.checkId);
+        if (noteEl) {
+          noteEl.value = noteEl.value.trim()
+            ? `${noteEl.value.trim()}, ${editedIngredients}`
+            : editedIngredients;
+        }
+        if (checkEl) setCheckboxState(checkEl, true);
+        appliedAny = true;
+      }
+    }
+
+    // 2. Apply Natural / Unprocessed Ingredients %
+    if (aiApplyNaturalCheck && aiApplyNaturalCheck.checked) {
+      const natTrack = document.querySelector('.slider-track[data-slider="naturalIngredients"]');
+      if (natTrack) {
+        setSliderValue(natTrack, pendingAiMealResult.naturalness_pct, false);
+        appliedAny = true;
+      }
+    }
+
+    // 3. Apply Nutrition Portion Breakdown
+    if (aiApplyNutritionCheck && aiApplyNutritionCheck.checked && nutritionLegend) {
+      const nut = pendingAiMealResult.nutrition;
+      ['greens', 'fats', 'grains', 'protein'].forEach((key) => {
+        const row = nutritionLegend.querySelector(`[data-nutrition-row="${key}"]`);
+        if (!row) return;
+        const pctInp = row.querySelector('.nutrition-pct-input');
+        const rngInp = row.querySelector('.nutrition-range-input');
+        if (pctInp) pctInp.value = String(nut[key]);
+        if (rngInp) rngInp.value = String(nut[key]);
+      });
+      updateNutritionPie();
+      appliedAny = true;
+    }
+
+    return appliedAny;
+  }
+
+  if (btnAnalyzeMealAi) {
+    btnAnalyzeMealAi.addEventListener('click', runMealPhotoAnalysis);
+  }
+  if (btnReanalyzeMealAi) {
+    btnReanalyzeMealAi.addEventListener('click', runMealPhotoAnalysis);
+  }
+
   function setModalTag(tag) {
     selectedModalTag = tag;
-    if (!modalTagChips) return;
-    modalTagChips.querySelectorAll('.modal-tag-chip').forEach((chip) => {
-      chip.classList.toggle('active', chip.getAttribute('data-modal-tag') === tag);
-    });
+    if (modalTagChips) {
+      modalTagChips.querySelectorAll('.modal-tag-chip').forEach((chip) => {
+        chip.classList.toggle('active', chip.getAttribute('data-modal-tag') === tag);
+      });
+    }
+    updateAiMealActionVisibility();
   }
 
   if (modalTagChips) {
@@ -1766,6 +2357,7 @@
     if (selfiePreviewBox) {
       selfiePreviewBox.innerHTML = '<span>Upload photo from camera or photo gallery</span>';
     }
+    resetAiMealUI();
     selfieModalBackdrop.classList.add('open');
     selfieModalBackdrop.setAttribute('aria-hidden', 'false');
   }
@@ -1815,14 +2407,54 @@
     btnChoosePhoto.addEventListener('click', triggerFilePicker);
   }
 
+  // Compress uploaded/captured image so mobile camera photos (~5-12MB) shrink to ~50KB and persist reliably in localStorage & IndexedDB
+  function compressImageDataUrl(rawDataUrl, maxDim, quality) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.naturalWidth || img.width || 640;
+        let h = img.naturalHeight || img.height || 480;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(rawDataUrl);
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        try {
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } catch (_) {
+          resolve(rawDataUrl);
+        }
+      };
+      img.onerror = () => resolve(rawDataUrl);
+      img.src = rawDataUrl;
+    });
+  }
+
   if (selfieFileInput) {
     selfieFileInput.addEventListener('change', () => {
       const file = selfieFileInput.files && selfieFileInput.files[0];
       if (!file || !selfiePreviewBox) return;
       const reader = new FileReader();
-      reader.onload = (ev) => {
-        pendingPhotoDataUrl = ev.target.result;
+      reader.onload = async (ev) => {
+        const compressed = await compressImageDataUrl(ev.target.result, 800, 0.78);
+        pendingPhotoDataUrl = compressed;
         selfiePreviewBox.innerHTML = `<img src="${pendingPhotoDataUrl}" alt="Selected photo preview" />`;
+        resetAiMealUI();
       };
       reader.readAsDataURL(file);
     });
@@ -1861,14 +2493,19 @@
         }
       }
 
+      const appliedAi = applyPendingAiMealSuggestions(selectedModalTag);
+
       renderPhotosGallery();
       saveCurrentDayLog();
       closeSelfieModal();
       if (sectionPhotosLog) {
         sectionPhotosLog.classList.remove('accordion-card-collapsed');
-        sectionPhotosLog.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
-      showToast(`Saved ${selectedModalTag} photo!`);
+      showToast(
+        appliedAi
+          ? `Saved ${selectedModalTag} photo & applied AI suggestions!`
+          : `Saved ${selectedModalTag} photo!`
+      );
     });
   }
 
@@ -1918,6 +2555,7 @@
   ];
 
   const TEXT_INPUT_IDS = [
+    'eatingHabitsSelect',
     'mealNoteBreakfast',
     'mealNoteLunch',
     'mealNoteDinner',
@@ -1957,15 +2595,63 @@
       .catch(() => {});
   }
 
+  // Memory cache of all logs by date (synced with both localStorage & IndexedDB)
+  let memoryLogsByDate = null;
+
   function getAllLogsByDate() {
+    if (memoryLogsByDate) return memoryLogsByDate;
     try {
       const raw = localStorage.getItem(LOGS_BY_DATE_KEY);
-      if (!raw) return {};
+      if (!raw) {
+        memoryLogsByDate = {};
+        return memoryLogsByDate;
+      }
       const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' ? parsed : {};
+      memoryLogsByDate = parsed && typeof parsed === 'object' ? parsed : {};
+      return memoryLogsByDate;
     } catch (_) {
-      return {};
+      memoryLogsByDate = {};
+      return memoryLogsByDate;
     }
+  }
+
+  function hydrateAllLogsFromIDB() {
+    return openJournalIDB()
+      .then((db) => {
+        if (!db) return;
+        return new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).getAll();
+          req.onsuccess = () => {
+            const records = Array.isArray(req.result) ? req.result : [];
+            const allLogs = getAllLogsByDate();
+            let updated = false;
+            records.forEach((rec) => {
+              const key = rec && (rec.dateKey || rec.id);
+              if (key && key !== 'latest') {
+                const existing = allLogs[key];
+                if (
+                  !existing ||
+                  ((rec.photos || []).length > ((existing.photos || []).length)) ||
+                  (rec.updatedAt && (!existing.updatedAt || rec.updatedAt >= existing.updatedAt))
+                ) {
+                  allLogs[key] = rec;
+                  updated = true;
+                }
+              }
+            });
+            if (updated) {
+              try {
+                localStorage.setItem(LOGS_BY_DATE_KEY, JSON.stringify(allLogs));
+              } catch (_) {}
+              loadDayLog(selectedDateKey);
+            }
+            resolve();
+          };
+          req.onerror = () => resolve();
+        });
+      })
+      .catch(() => {});
   }
 
   function collectCurrentDaySnapshot() {
@@ -1994,6 +2680,9 @@
     }
 
     const sliders = {};
+    if (eatingHabitsSelect && eatingHabitsSelect.value !== '') {
+      sliders.eatingHabits_0 = parseFloat(eatingHabitsSelect.value);
+    }
     document.querySelectorAll('.slider-track[data-slider]').forEach((track, idx) => {
       if (track.closest('#customSymptomsList')) return;
       const key = track.getAttribute('data-slider') + '_' + (track.getAttribute('data-badge-id') || idx);
@@ -2069,13 +2758,15 @@
   function saveCurrentDayLog() {
     if (isRestoringState) return;
     syncAllChipSuggestions();
+    const snapshot = collectCurrentDaySnapshot();
+    const allLogs = getAllLogsByDate();
+    allLogs[selectedDateKey] = snapshot;
+    saveToIDB(selectedDateKey, snapshot);
     try {
-      const snapshot = collectCurrentDaySnapshot();
-      const allLogs = getAllLogsByDate();
-      allLogs[selectedDateKey] = snapshot;
       localStorage.setItem(LOGS_BY_DATE_KEY, JSON.stringify(allLogs));
-      saveToIDB(selectedDateKey, snapshot);
-    } catch (_) {}
+    } catch (_) {
+      // Even if localStorage hits 5MB quota, IndexedDB stores the full snapshot with all photos
+    }
   }
 
   function renderChipWrapList(wrapId, items) {
@@ -2203,11 +2894,28 @@
       }
 
       if (data.sliders) {
+        if (eatingHabitsSelect && !eatingHabitsSelect.value) {
+          const legacyVal = data.sliders.eatingHabits_0;
+          if (typeof legacyVal === 'number' && legacyVal > 0) {
+            if (legacyVal <= 22) eatingHabitsSelect.value = '10';
+            else if (legacyVal <= 45) eatingHabitsSelect.value = '35';
+            else if (legacyVal <= 65) eatingHabitsSelect.value = '55';
+            else if (legacyVal <= 85) eatingHabitsSelect.value = '75';
+            else eatingHabitsSelect.value = '95';
+          }
+        }
         document.querySelectorAll('.slider-track[data-slider]').forEach((track, idx) => {
           if (track.closest('#customSymptomsList')) return;
-          const key = track.getAttribute('data-slider') + '_' + (track.getAttribute('data-badge-id') || idx);
-          if (typeof data.sliders[key] === 'number') {
-            setSliderValue(track, data.sliders[key]);
+          const type = track.getAttribute('data-slider');
+          const badgeId = track.getAttribute('data-badge-id');
+          const key = type + '_' + (badgeId || idx);
+          let val = data.sliders[key];
+          if (typeof val !== 'number' && !badgeId) {
+            const legacyKey = Object.keys(data.sliders).find((k) => k.startsWith(type + '_'));
+            if (legacyKey) val = data.sliders[legacyKey];
+          }
+          if (typeof val === 'number') {
+            setSliderValue(track, val);
           }
         });
       }
@@ -2238,12 +2946,18 @@
     }
   }
 
-  // Auto-save on any input or change in the journal
+  // Auto-save on any input, change, or app close/backgrounding
   const phoneFrame = document.querySelector('.phone-frame');
   if (phoneFrame) {
     phoneFrame.addEventListener('change', saveCurrentDayLog);
     phoneFrame.addEventListener('input', saveCurrentDayLog);
   }
+  window.addEventListener('pagehide', saveCurrentDayLog);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      saveCurrentDayLog();
+    }
+  });
 
   // Request Persistent Storage
   const storagePersistStatus = document.getElementById('storagePersistStatus');
@@ -2354,8 +3068,20 @@
     });
   }
 
-  // Initialize Today's Week Strip & Load Today's Log
+  // Expose shared bridge for Analysis screen
+  window.EczemaJournalAPI = {
+    getAllLogsByDate,
+    saveCurrentDayLog,
+    showToast,
+    getSelectedDateKey: () => selectedDateKey,
+    getUserName: () => localStorage.getItem(USER_NAME_KEY) || ''
+  };
+
+  // Initialize Today's Week Strip & Load Today's Log (from localStorage + IndexedDB)
   renderWeekStrip();
   loadDayLog(selectedDateKey);
   syncAllChipSuggestions();
+  hydrateAllLogsFromIDB().then(() => {
+    window.dispatchEvent(new CustomEvent('eczema-journal-logs-updated'));
+  });
 })();

@@ -1,10 +1,11 @@
-const CACHE_VERSION = 'eczema-journal-cache-v5';
+const CACHE_VERSION = 'eczema-journal-cache-v10';
 
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './analysis.js',
   './manifest.json'
 ];
 

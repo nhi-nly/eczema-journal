@@ -378,12 +378,12 @@
                 />
               </div>
 
-              <!-- Drinks / Herbal tea -->
+              <!-- Drinks -->
               <div class="meal-active-card" data-meal-card="Drinks">
                 <div class="meal-active-header">
                   <div class="meal-check-label" id="checkMealDrinks" data-toggle-check="true" data-node-id="257:6923">
                     <div class="custom-checkbox size-14" data-node-id="257:6924"></div>
-                    <span class="meal-active-title" data-node-id="257:6926">Drinks / Herbal tea</span>
+                    <span class="meal-active-title" data-node-id="257:6926">Drinks</span>
                   </div>
                   <button type="button" class="camera-icon-btn" data-meal-photo-tag="Drinks" aria-label="Add Drinks photo">
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -398,7 +398,7 @@
                   class="text-input-box placeholder-style"
                   value=""
                   placeholder="e.g., Chamomile tea, warm lemon water"
-                  aria-label="Drinks / Herbal tea notes"
+                  aria-label="Drinks notes"
                 />
               </div>
             </div>
@@ -728,17 +728,19 @@
               <span class="label-bold-12" data-node-id="257:6620">Workout and Sweat Triggers</span>
             </div>
             <div class="subsection" data-node-id="257:6621">
-              <div class="subsection gap-6" data-node-id="257:6622">
-                <div class="slider-labels-row" data-node-id="257:6623">
-                  <span class="slider-label-muted" data-node-id="257:6625">Exercise intensity</span>
-                  <span class="slider-value-bold" id="exerciseIntensityValue" data-node-id="257:6627">Not set</span>
-                </div>
-                <div class="slider-track" data-slider="exerciseIntensity" data-min="0" data-max="100" data-value="0" data-node-id="257:6628">
-                  <div class="slider-thumb" style="left: 0px;" data-node-id="257:6631"></div>
-                </div>
-                <div class="slider-sublabels-row" data-node-id="257:6632">
-                  <span class="slider-sublabel" data-node-id="257:6634">Light</span>
-                  <span class="slider-sublabel" data-node-id="257:6636">Intense</span>
+              <div class="chewing-select-group" data-node-id="257:6622">
+                <label for="exerciseIntensitySelect" class="slider-label-muted" data-node-id="257:6625">Exercise intensity</label>
+                <div class="select-field-wrap">
+                  <select id="exerciseIntensitySelect" class="journal-select" aria-label="Exercise intensity" data-node-id="257:6628">
+                    <option value="">Not set</option>
+                    <option value="15">Light (No sweat)</option>
+                    <option value="40">Gentle (Light sweat)</option>
+                    <option value="70">Moderate (Sweating)</option>
+                    <option value="95">Intense (Heavy sweat)</option>
+                  </select>
+                  <svg class="select-chevron-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M4 6L8 10L12 6" stroke="#386652" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
                 </div>
               </div>
 
@@ -833,6 +835,7 @@
             <span class="label-bold-11-track" data-node-id="257:6691">Worn Fabrics</span>
             <div class="chips-wrap" id="fabricsChipsWrap" data-node-id="257:6692">
               <button type="button" class="chip-sm px-8" data-chip-toggle="prefix" data-label="100% Cotton" data-node-id="257:6693">+ 100% Cotton</button>
+              <button type="button" class="chip-sm px-8" data-chip-toggle="prefix" data-label="Synthetic Mix">+ Synthetic Mix</button>
               <button type="button" class="chip-sm px-8" data-chip-toggle="prefix" data-label="Synthetic / Polyester" data-node-id="257:6701">+ Synthetic / Polyester</button>
               <button type="button" class="chip-sm px-8" data-chip-toggle="prefix" data-label="Silk" data-node-id="257:6695">+ Silk</button>
               <button type="button" class="chip-sm px-8" data-chip-toggle="prefix" data-label="Linen" data-node-id="257:6697">+ Linen</button>
@@ -840,14 +843,26 @@
               <button type="button" class="chip-sm-add" data-open-add="addMaterialCard" data-focus-target="materialNameInput" data-node-id="263:7129">+ Add</button>
             </div>
 
-            <!-- Breathability Slider -->
-            <div class="breathability-box" data-node-id="257:6703">
-              <div class="slider-labels-row no-pb" data-node-id="257:6704">
-                <span class="slider-label-dark" data-node-id="257:6706">Garment Breathability</span>
-                <span class="slider-value-bold" id="breathabilityValue" data-node-id="257:6708">0%</span>
-              </div>
-              <div class="slider-track" data-slider="breathability" data-min="0" data-max="100" data-value="0" data-node-id="257:6709">
-                <div class="slider-thumb" style="left: 0px;" data-node-id="257:6712"></div>
+            <!-- Fit and Friction Checkboxes -->
+            <div class="breathability-box fit-friction-box" data-node-id="257:6703">
+              <span class="slider-label-dark" data-node-id="257:6706">Fit and Friction</span>
+              <div class="fit-friction-grid">
+                <div class="meal-check-label fit-check-item" id="checkFitTight" data-toggle-check="true">
+                  <div class="custom-checkbox size-14"></div>
+                  <span class="checkbox-label-text" style="margin-left: 0; color: #20372e;">Tight</span>
+                </div>
+                <div class="meal-check-label fit-check-item" id="checkFitFitted" data-toggle-check="true">
+                  <div class="custom-checkbox size-14"></div>
+                  <span class="checkbox-label-text" style="margin-left: 0; color: #20372e;">Fitted</span>
+                </div>
+                <div class="meal-check-label fit-check-item" id="checkFitLoose" data-toggle-check="true">
+                  <div class="custom-checkbox size-14"></div>
+                  <span class="checkbox-label-text" style="margin-left: 0; color: #20372e;">Loose</span>
+                </div>
+                <div class="meal-check-label fit-check-item" id="checkFitScratchy" data-toggle-check="true">
+                  <div class="custom-checkbox size-14"></div>
+                  <span class="checkbox-label-text" style="margin-left: 0; color: #20372e;">Scratchy Seam or Tag</span>
+                </div>
               </div>
             </div>
 
@@ -899,6 +914,63 @@
           <div class="subsection gap-10 subsection-divider-9" data-node-id="257:6735">
             <div class="row-between" data-node-id="257:6736">
               <span class="label-bold-12" data-node-id="257:6738">Environment and Weather</span>
+              <button type="button" class="weather-unit-toggle" id="btnToggleTempUnit" aria-label="Toggle Celsius or Fahrenheit" title="Switch °C / °F">°C</button>
+            </div>
+
+            <!-- Local-First Live Weather Auto-Fill (Open-Meteo, no API key required) -->
+            <div class="live-weather-card" id="liveWeatherCard">
+              <!-- Single Location Input Row: GPS icon + City input + Auto-Fill button -->
+              <div class="weather-city-row">
+                <button type="button" class="weather-gps-icon-btn" id="btnAutoFetchWeather" title="Use current GPS location" aria-label="Use current GPS location">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M8 1.5V3.2M8 12.8V14.5M1.5 8H3.2M12.8 8H14.5M8 5.2C6.4536 5.2 5.2 6.4536 5.2 8C5.2 9.5464 6.4536 10.8 8 10.8C9.5464 10.8 10.8 9.5464 10.8 8C10.8 6.4536 9.5464 5.2 8 5.2Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                  </svg>
+                </button>
+                <input
+                  type="text"
+                  id="weatherCityInput"
+                  class="text-input-box compact placeholder-style weather-city-input"
+                  placeholder="City name or tap GPS"
+                  aria-label="City name for weather lookup"
+                />
+                <button type="button" class="weather-autofill-inline-btn" id="btnSearchWeatherCity">
+                  <span id="btnAutoFetchWeatherText">Auto-Fill</span>
+                </button>
+              </div>
+
+              <div class="weather-status-note is-hidden" id="weatherStatusText" role="status" aria-live="polite"></div>
+
+              <!-- Single Location Line + Collapse/Expand Read-Only Open-Meteo Data -->
+              <div class="weather-collapse-header" id="weatherCollapseHeader">
+                <button type="button" class="weather-collapse-trigger" id="btnToggleWeatherDetails" aria-expanded="false">
+                  <span class="weather-location-label" id="weatherLocationDisplay">Weather details</span>
+                  <svg class="weather-collapse-chevron" width="15" height="15" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </button>
+              </div>
+
+              <!-- Collapsible Read-Only Open-Meteo Data (collapsed by default) -->
+              <div class="weather-metrics-summary is-hidden" id="weatherMetricsSummary">
+                <div class="weather-metrics-grid weather-metrics-readonly">
+                  <div class="weather-metric-tile">
+                    <span class="weather-metric-k">Temp</span>
+                    <span class="weather-metric-v" id="weatherTempDisplay">--</span>
+                  </div>
+                  <div class="weather-metric-tile">
+                    <span class="weather-metric-k">Humidity</span>
+                    <span class="weather-metric-v" id="weatherHumidityDisplay">--</span>
+                  </div>
+                  <div class="weather-metric-tile">
+                    <span class="weather-metric-k">UV Index</span>
+                    <span class="weather-metric-v" id="weatherUvDisplay">--</span>
+                  </div>
+                  <div class="weather-metric-tile">
+                    <span class="weather-metric-k">Condition</span>
+                    <span class="weather-metric-v" id="weatherConditionDisplay">--</span>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div class="subsection gap-10" style="padding-bottom: 4px;" data-node-id="257:6741">
@@ -921,21 +993,85 @@
               </div>
             </div>
 
-            <!-- Harsh environment toggle (Unchecked by default; text box hidden when unticked) -->
+            <!-- Exposed to sunlight toggle (Unchecked by default; dropdowns hidden when unticked) -->
+            <div class="harsh-env-card sunlight-card">
+              <div class="meal-check-label" id="checkSunlight" data-toggle-check="true" data-toggle-target-input="sunlightLogsWrap">
+                <div class="custom-checkbox size-14"></div>
+                <span class="checkbox-label-text" style="margin-left: 0; color: #20372e;">Exposed to sunlight</span>
+              </div>
+              <div class="sunlight-logs-wrap is-hidden" id="sunlightLogsWrap">
+                <div class="chewing-select-group">
+                  <label for="sunlightDurationSelect" class="slider-label-muted">Duration</label>
+                  <div class="select-field-wrap">
+                    <select id="sunlightDurationSelect" class="journal-select" aria-label="Sunlight exposure duration">
+                      <option value="">Not set</option>
+                      <option value="<15 min">&lt;15 min</option>
+                      <option value="15–30 min">15–30 min</option>
+                      <option value="30–60 min">30–60 min</option>
+                      <option value="1+ hr">1+ hr</option>
+                    </select>
+                    <svg class="select-chevron-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <path d="M4 6L8 10L12 6" stroke="#386652" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </div>
+                </div>
+
+                <div class="chewing-select-group">
+                  <label for="sunlightUvSelect" class="slider-label-muted">UV Level</label>
+                  <div class="select-field-wrap">
+                    <select id="sunlightUvSelect" class="journal-select" aria-label="UV Level">
+                      <option value="">Not set</option>
+                      <option value="Low (0–2)">Low (UV 0–2 • Morning / Late Afternoon)</option>
+                      <option value="Moderate (3–5)">Moderate (UV 3–5)</option>
+                      <option value="High (6–7)">High (UV 6–7 • Midday)</option>
+                      <option value="Very High / Extreme (8+)">Very High / Extreme (UV 8+)</option>
+                    </select>
+                    <svg class="select-chevron-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <path d="M4 6L8 10L12 6" stroke="#386652" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </div>
+                </div>
+
+                <div class="chewing-select-group">
+                  <label for="sunlightProtectionSelect" class="slider-label-muted">Protection Used</label>
+                  <div class="select-field-wrap">
+                    <select id="sunlightProtectionSelect" class="journal-select" aria-label="Sun protection used">
+                      <option value="">Not set</option>
+                      <option value="None">None</option>
+                      <option value="Mineral Sunscreen">Mineral Sunscreen</option>
+                      <option value="Hat & Long Sleeves">Hat &amp; Long Sleeves</option>
+                    </select>
+                    <svg class="select-chevron-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <path d="M4 6L8 10L12 6" stroke="#386652" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Harsh environment toggle (Unchecked by default; input + suggestion chips hidden when unticked) -->
             <div class="harsh-env-card" data-node-id="257:6761">
-              <div class="meal-check-label" id="checkHarshEnv" data-toggle-check="true" data-toggle-target-input="harshEnvNoteInput" data-node-id="257:6762">
+              <div class="meal-check-label" id="checkHarshEnv" data-toggle-check="true" data-toggle-target-input="harshEnvDetailsWrap" data-node-id="257:6762">
                 <div class="custom-checkbox size-14" data-node-id="257:6763"></div>
                 <span class="checkbox-label-text" style="margin-left: 0; color: #20372e;" data-node-id="257:6767">Exposed to harsh environment / AC</span>
               </div>
-              <input
-                type="text"
-                id="harshEnvNoteInput"
-                class="text-input-box compact placeholder-style is-hidden"
-                value=""
-                placeholder="e.g., High AC airflow in office, very dry indoor air"
-                aria-label="Harsh environment notes"
-                data-node-id="257:6768"
-              />
+              <div class="harsh-env-details-wrap is-hidden" id="harshEnvDetailsWrap">
+                <input
+                  type="text"
+                  id="harshEnvNoteInput"
+                  class="text-input-box compact placeholder-style"
+                  value=""
+                  placeholder="e.g., High AC airflow in office, very dry indoor air"
+                  aria-label="Harsh environment notes"
+                  data-node-id="257:6768"
+                />
+                <div class="chips-wrap harsh-env-chips-wrap" id="harshEnvChipsWrap" aria-label="Harsh environment suggestions">
+                  <button type="button" class="harsh-env-chip" data-harsh-chip="High AC airflow">High AC airflow</button>
+                  <button type="button" class="harsh-env-chip" data-harsh-chip="Dry air">Dry air</button>
+                  <button type="button" class="harsh-env-chip" data-harsh-chip="Rain">Rain</button>
+                  <button type="button" class="harsh-env-chip" data-harsh-chip="Polluted air">Polluted air</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -971,10 +1107,12 @@
               <span class="symptom-badge minimal" id="symptomBadge1" data-node-id="257:6787">Minimal • 0%</span>
             </div>
             <div class="chips-wrap gap-4" id="weepingZonesWrap" data-node-id="257:6789">
-              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Inner Elbows" data-node-id="257:6790">+ Inner Elbows</button>
-              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Face" data-node-id="257:6792">+ Face</button>
-              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Neck" data-node-id="257:6794">+ Neck</button>
-              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Hands" data-node-id="257:6796">+ Hands</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Lips">+ Lips</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Neck">+ Neck</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Elbows">+ Elbows</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Hands">+ Hands</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Knees">+ Knees</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Feet">+ Feet</button>
               <button type="button" class="chip-zone-add" data-open-add="addAreaCard1" data-focus-target="areaNameInput1" data-node-id="257:6798">+ Add</button>
             </div>
             <div class="slider-track" data-slider="symptom" data-badge-id="symptomBadge1" data-min="0" data-max="100" data-value="0" data-node-id="257:6800">
@@ -1006,10 +1144,12 @@
               <span class="symptom-badge minimal" id="symptomBadge2" data-node-id="257:6809">Minimal • 0%</span>
             </div>
             <div class="chips-wrap gap-4" id="itchZonesWrap" data-node-id="257:6811">
-              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Forearms" data-node-id="257:6812">+ Forearms</button>
-              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Neck" data-node-id="257:6814">+ Neck</button>
-              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Legs" data-node-id="257:6816">+ Legs</button>
-              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Back" data-node-id="257:6818">+ Back</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Lips">+ Lips</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Neck">+ Neck</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Elbows">+ Elbows</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Hands">+ Hands</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Knees">+ Knees</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Feet">+ Feet</button>
               <button type="button" class="chip-zone-add" data-open-add="addAreaCard2" data-focus-target="areaNameInput2" data-node-id="257:6820">+ Add</button>
             </div>
             <div class="slider-track" data-slider="symptom" data-badge-id="symptomBadge2" data-min="0" data-max="100" data-value="0" data-node-id="257:6822">
@@ -1040,9 +1180,12 @@
               <span class="symptom-badge minimal" id="symptomBadge3" data-node-id="257:6831">Minimal • 0%</span>
             </div>
             <div class="chips-wrap gap-4" id="dryingZonesWrap" data-node-id="257:6833">
-              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Hands" data-node-id="257:6834">+ Hands</button>
-              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Cheeks" data-node-id="257:6836">+ Cheeks</button>
-              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Legs" data-node-id="257:6838">+ Legs</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Lips">+ Lips</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Neck">+ Neck</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Elbows">+ Elbows</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Hands">+ Hands</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Knees">+ Knees</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Feet">+ Feet</button>
               <button type="button" class="chip-zone-add" data-open-add="addAreaCard3" data-focus-target="areaNameInput3" data-node-id="257:6840">+ Add</button>
             </div>
             <div class="slider-track" data-slider="symptom" data-badge-id="symptomBadge3" data-min="0" data-max="100" data-value="0" data-node-id="257:6842">
@@ -1073,8 +1216,12 @@
               <span class="symptom-badge minimal" id="symptomBadge4" data-node-id="257:6851">Minimal • 0%</span>
             </div>
             <div class="chips-wrap gap-4" id="stingingZonesWrap" data-node-id="257:6853">
-              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Hands" data-node-id="257:6854">+ Hands</button>
-              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Lips" data-node-id="257:6856">+ Lips</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Lips">+ Lips</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Neck">+ Neck</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Elbows">+ Elbows</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Hands">+ Hands</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Knees">+ Knees</button>
+              <button type="button" class="chip-zone" data-zone-chip="true" data-label="Feet">+ Feet</button>
               <button type="button" class="chip-zone-add" data-open-add="addAreaCard4" data-focus-target="areaNameInput4" data-node-id="257:6858">+ Add</button>
             </div>
             <div class="slider-track" data-slider="symptom" data-badge-id="symptomBadge4" data-min="0" data-max="100" data-value="0" data-node-id="257:6860">

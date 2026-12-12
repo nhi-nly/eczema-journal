@@ -300,6 +300,16 @@
 
   // 2. Quick Mood / Skin Feeling Selector (Can select or tap active to unselect)
   const moodRow = document.getElementById('moodRow');
+  const compactMoodBadge = document.getElementById('compactMoodBadge');
+
+  function syncCompactMoodBadge() {
+    if (!compactMoodBadge || !moodRow) return;
+    const activeBtn = moodRow.querySelector('.mood-btn.active');
+    const emojiText = activeBtn ? activeBtn.textContent.trim() : '';
+    compactMoodBadge.textContent = emojiText;
+    compactMoodBadge.classList.toggle('is-hidden', !emojiText);
+  }
+
   if (moodRow) {
     const moodBtns = Array.from(moodRow.querySelectorAll('.mood-btn'));
     moodBtns.forEach((btn) => {
@@ -309,6 +319,7 @@
         if (!wasActive) {
           btn.classList.add('active');
         }
+        syncCompactMoodBadge();
         saveCurrentDayLog();
       });
     });
@@ -812,13 +823,29 @@
 
   document.querySelectorAll('.slider-track').forEach(bindSlider);
 
-  // Food texture after chewing dropdown listener
+  // Food texture after chewing & Exercise intensity dropdown listeners
   const eatingHabitsSelect = document.getElementById('eatingHabitsSelect');
   if (eatingHabitsSelect) {
     eatingHabitsSelect.addEventListener('change', () => {
       saveCurrentDayLog();
     });
   }
+
+  const exerciseIntensitySelect = document.getElementById('exerciseIntensitySelect');
+  if (exerciseIntensitySelect) {
+    exerciseIntensitySelect.addEventListener('change', () => {
+      saveCurrentDayLog();
+    });
+  }
+
+  ['sunlightDurationSelect', 'sunlightUvSelect', 'sunlightProtectionSelect'].forEach((id) => {
+    const sel = document.getElementById(id);
+    if (sel) {
+      sel.addEventListener('change', () => {
+        saveCurrentDayLog();
+      });
+    }
+  });
 
   // 9. Chips / Pills Toggle, Dynamic Med Dosage Timing Table & Remove from List
   const dosageTimingTable = document.getElementById('dosageTimingTable');
@@ -994,6 +1021,26 @@
   document.querySelectorAll('[data-zone-chip="true"]').forEach(bindZoneChip);
 
   // Chip Suggestions in Add (with text box) sections: always show remaining suggestions until all are added
+  const SYMPTOM_DEFAULT_ZONES = ['Lips', 'Neck', 'Elbows', 'Hands', 'Knees', 'Feet'];
+  const SYMPTOM_SUGGESTED_ZONES = [
+    'Scalp',
+    'Forehead',
+    'Eyes',
+    'Cheeks',
+    'Jawline',
+    'Ear',
+    'Shoulder',
+    'Armpits',
+    'Wrists',
+    'Chests',
+    'Back',
+    'Waist',
+    'Groin',
+    'Pubis',
+    'Ankle'
+  ];
+  const ALL_SYMPTOM_ZONE_SUGGESTIONS = [...SYMPTOM_SUGGESTED_ZONES, ...SYMPTOM_DEFAULT_ZONES];
+
   const WRAP_SUGGESTION_CONFIG = {
     supplementsChipsWrap: {
       addCardId: 'addMedCard',
@@ -1032,7 +1079,7 @@
       addCardId: 'addMaterialCard',
       inputId: 'materialNameInput',
       saveBtnId: 'btnSaveMaterial',
-      suggestions: ['100% Cotton', 'Synthetic / Polyester', 'Silk', 'Linen', 'Wool', 'Bamboo Viscose', 'Tencel / Lyocell']
+      suggestions: ['100% Cotton', 'Synthetic Mix', 'Synthetic / Polyester', 'Silk', 'Linen', 'Wool', 'Bamboo Viscose', 'Tencel / Lyocell']
     },
     loadChipsWrap: {
       addCardId: 'addLoadCard',
@@ -1043,22 +1090,22 @@
     weepingZonesWrap: {
       addCardId: 'addAreaCard1',
       inputId: 'areaNameInput1',
-      suggestions: ['Inner Elbows', 'Face', 'Neck', 'Hands', 'Wrists', 'Knees', 'Ankles']
+      suggestions: ALL_SYMPTOM_ZONE_SUGGESTIONS
     },
     itchZonesWrap: {
       addCardId: 'addAreaCard2',
       inputId: 'areaNameInput2',
-      suggestions: ['Forearms', 'Neck', 'Legs', 'Back', 'Inner Elbows', 'Scalp', 'Hands']
+      suggestions: ALL_SYMPTOM_ZONE_SUGGESTIONS
     },
     dryingZonesWrap: {
       addCardId: 'addAreaCard3',
       inputId: 'areaNameInput3',
-      suggestions: ['Hands', 'Cheeks', 'Legs', 'Arms', 'Neck', 'Forehead', 'Lips']
+      suggestions: ALL_SYMPTOM_ZONE_SUGGESTIONS
     },
     stingingZonesWrap: {
       addCardId: 'addAreaCard4',
       inputId: 'areaNameInput4',
-      suggestions: ['Hands', 'Lips', 'Eyelids', 'Neck', 'Fingers', 'Cheeks']
+      suggestions: ALL_SYMPTOM_ZONE_SUGGESTIONS
     }
   };
 
@@ -1072,7 +1119,7 @@
       return {
         addCardId: addBtn.getAttribute('data-open-add'),
         inputId: addBtn.getAttribute('data-focus-target'),
-        suggestions: ['Hands', 'Face', 'Neck', 'Inner Elbows', 'Forearms', 'Legs', 'Back']
+        suggestions: ALL_SYMPTOM_ZONE_SUGGESTIONS
       };
     }
     return null;
@@ -1566,11 +1613,7 @@
     const val = typeof symptomData.value === 'number' ? symptomData.value : 0;
     const zones = Array.isArray(symptomData.zones)
       ? symptomData.zones
-      : [
-          { label: 'Hands', active: false },
-          { label: 'Face', active: false },
-          { label: 'Neck', active: false }
-        ];
+      : SYMPTOM_DEFAULT_ZONES.map((label) => ({ label, active: false }));
 
     const badgeId = `symptomBadgeCustom_${uid}`;
     const wrapId = `customZonesWrap_${uid}`;
@@ -2551,11 +2594,20 @@
     'checkBowelMorning',
     'checkBowelAfternoon',
     'checkBowelEvening',
+    'checkFitTight',
+    'checkFitFitted',
+    'checkFitLoose',
+    'checkFitScratchy',
+    'checkSunlight',
     'checkHarshEnv'
   ];
 
   const TEXT_INPUT_IDS = [
     'eatingHabitsSelect',
+    'exerciseIntensitySelect',
+    'sunlightDurationSelect',
+    'sunlightUvSelect',
+    'sunlightProtectionSelect',
     'mealNoteBreakfast',
     'mealNoteLunch',
     'mealNoteDinner',
@@ -2683,6 +2735,9 @@
     if (eatingHabitsSelect && eatingHabitsSelect.value !== '') {
       sliders.eatingHabits_0 = parseFloat(eatingHabitsSelect.value);
     }
+    if (exerciseIntensitySelect && exerciseIntensitySelect.value !== '') {
+      sliders.exerciseIntensity_0 = parseFloat(exerciseIntensitySelect.value);
+    }
     document.querySelectorAll('.slider-track[data-slider]').forEach((track, idx) => {
       if (track.closest('#customSymptomsList')) return;
       const key = track.getAttribute('data-slider') + '_' + (track.getAttribute('data-badge-id') || idx);
@@ -2736,13 +2791,22 @@
 
     const medTimings = getExistingMedTimingsFromDOM();
 
+    const harshEnvChips = harshEnvChipsWrap
+      ? Array.from(harshEnvChipsWrap.querySelectorAll('.harsh-env-chip.active')).map((b) =>
+          b.getAttribute('data-harsh-chip')
+        )
+      : [];
+
     return {
+      schemaVersion: 2,
       dateKey: selectedDateKey,
       dateLabel: formatDateHeader(selectedDate),
       updatedAt: new Date().toISOString(),
       userName: localStorage.getItem(USER_NAME_KEY) || '',
       mood: activeMoodBtn ? activeMoodBtn.getAttribute('data-mood') : null,
       waterIntake: activeWaterCard ? activeWaterCard.getAttribute('data-water') : null,
+      weather: { ...currentWeatherData },
+      harshEnvChips,
       checkboxes,
       medTimings,
       textValues,
@@ -2840,9 +2904,11 @@
     // 8. Clear custom symptoms & custom Others sections
     if (customSymptomsList) customSymptomsList.innerHTML = '';
     if (customOthersList) customOthersList.innerHTML = '';
-    // 9. Clear photos for this date
+    // 9. Clear photos, weather & harsh env chips for this date
     loggedPhotos = [];
     renderPhotosGallery();
+    resetWeatherUI();
+    setHarshEnvChips([]);
   }
 
   function loadDayLog(dateKey) {
@@ -2863,6 +2929,14 @@
         });
       }
 
+      if (data.weather && typeof data.weather === 'object') {
+        restoreWeatherData(data.weather);
+      }
+
+      if (Array.isArray(data.harshEnvChips)) {
+        setHarshEnvChips(data.harshEnvChips);
+      }
+
       if (data.waterIntake) {
         setWaterIntakeValue(data.waterIntake);
       }
@@ -2877,7 +2951,15 @@
       if (data.textValues) {
         Object.entries(data.textValues).forEach(([id, val]) => {
           const el = document.getElementById(id);
-          if (el) el.value = val || '';
+          if (!el) return;
+          if (id === 'sunlightUvSelect' && val) {
+            if (val === 'Low (Morning/Late Afternoon)') el.value = 'Low (0–2)';
+            else if (val === 'Moderate') el.value = 'Moderate (3–5)';
+            else if (val === 'High (Midday)') el.value = 'High (6–7)';
+            else el.value = val;
+          } else {
+            el.value = val || '';
+          }
         });
       }
 
@@ -2904,6 +2986,16 @@
             else eatingHabitsSelect.value = '95';
           }
         }
+        if (exerciseIntensitySelect && !exerciseIntensitySelect.value) {
+          const legacyExKey = Object.keys(data.sliders).find((k) => k.startsWith('exerciseIntensity_'));
+          const legacyExVal = legacyExKey ? data.sliders[legacyExKey] : null;
+          if (typeof legacyExVal === 'number' && legacyExVal > 0) {
+            if (legacyExVal < 25) exerciseIntensitySelect.value = '15';
+            else if (legacyExVal < 55) exerciseIntensitySelect.value = '40';
+            else if (legacyExVal < 80) exerciseIntensitySelect.value = '70';
+            else exerciseIntensitySelect.value = '95';
+          }
+        }
         document.querySelectorAll('.slider-track[data-slider]').forEach((track, idx) => {
           if (track.closest('#customSymptomsList')) return;
           const type = track.getAttribute('data-slider');
@@ -2921,10 +3013,70 @@
       }
 
       if (data.chipLists) {
+        const isLegacySchema = !data.schemaVersion || data.schemaVersion < 2;
+        const SYMPTOM_ZONE_WRAPS = new Set([
+          'weepingZonesWrap',
+          'itchZonesWrap',
+          'dryingZonesWrap',
+          'stingingZonesWrap'
+        ]);
+
         Object.entries(data.chipLists).forEach(([wrapId, items]) => {
-          if (Array.isArray(items)) {
-            renderChipWrapList(wrapId, items);
+          if (!Array.isArray(items)) return;
+
+          if (isLegacySchema && SYMPTOM_ZONE_WRAPS.has(wrapId)) {
+            const activeOldMap = new Map();
+            items.forEach((it) => {
+              if (it && it.active && it.label) {
+                activeOldMap.set(it.label.toLowerCase(), it);
+              }
+            });
+            const migrated = SYMPTOM_DEFAULT_ZONES.map((label) => {
+              const matched = activeOldMap.get(label.toLowerCase());
+              if (matched) activeOldMap.delete(label.toLowerCase());
+              return {
+                label,
+                active: Boolean(matched),
+                isZone: true,
+                className: 'chip-zone'
+              };
+            });
+            // Preserve any non-default zone the user had actively logged on that day
+            activeOldMap.forEach((it) => {
+              migrated.push({
+                label: it.label,
+                active: true,
+                isZone: true,
+                className: 'chip-zone'
+              });
+            });
+            renderChipWrapList(wrapId, migrated);
+            return;
           }
+
+          if (isLegacySchema && wrapId === 'fabricsChipsWrap') {
+            const hasSynMix = items.some(
+              (it) => it && it.label && it.label.toLowerCase() === 'synthetic mix'
+            );
+            if (!hasSynMix) {
+              const updatedFabrics = items.slice();
+              const cottonIdx = updatedFabrics.findIndex(
+                (it) => it && it.label && it.label.toLowerCase() === '100% cotton'
+              );
+              const synMixChip = {
+                label: 'Synthetic Mix',
+                active: false,
+                isZone: false,
+                className: 'chip-sm px-8'
+              };
+              if (cottonIdx >= 0) updatedFabrics.splice(cottonIdx + 1, 0, synMixChip);
+              else updatedFabrics.unshift(synMixChip);
+              renderChipWrapList(wrapId, updatedFabrics);
+              return;
+            }
+          }
+
+          renderChipWrapList(wrapId, items);
         });
         updateMedProtocolsCount(data.medTimings || {});
       }
@@ -2941,6 +3093,7 @@
         loggedPhotos = data.photos;
         renderPhotosGallery();
       }
+      syncAllChipSuggestions();
     } finally {
       isRestoringState = false;
     }
@@ -3050,6 +3203,455 @@
         csvContent
       );
       showToast('Exported CSV backup!');
+    });
+  }
+
+  // =========================================================================
+  // 15. Local-First Live Weather, Humidity & UV Index (Open-Meteo, No API Key)
+  // =========================================================================
+  const TEMP_UNIT_KEY = 'ECZEMA_JOURNAL_TEMP_UNIT_V1';
+  const LAST_CITY_KEY = 'ECZEMA_JOURNAL_LAST_WEATHER_CITY_V1';
+  let tempUnit = localStorage.getItem(TEMP_UNIT_KEY) === 'F' ? 'F' : 'C';
+
+  let currentWeatherData = {
+    temperature: null,
+    humidity: null,
+    uvIndex: null,
+    uvCategory: '',
+    condition: '',
+    locationName: ''
+  };
+
+  const btnToggleTempUnit = document.getElementById('btnToggleTempUnit');
+  const btnAutoFetchWeather = document.getElementById('btnAutoFetchWeather');
+  const btnAutoFetchWeatherText = document.getElementById('btnAutoFetchWeatherText');
+  const weatherCityInput = document.getElementById('weatherCityInput');
+  const btnSearchWeatherCity = document.getElementById('btnSearchWeatherCity');
+  const weatherStatusText = document.getElementById('weatherStatusText');
+  const btnToggleWeatherDetails = document.getElementById('btnToggleWeatherDetails');
+  const weatherMetricsSummary = document.getElementById('weatherMetricsSummary');
+  const weatherLocationDisplay = document.getElementById('weatherLocationDisplay');
+  const weatherTempDisplay = document.getElementById('weatherTempDisplay');
+  const weatherHumidityDisplay = document.getElementById('weatherHumidityDisplay');
+  const weatherUvDisplay = document.getElementById('weatherUvDisplay');
+  const weatherConditionDisplay = document.getElementById('weatherConditionDisplay');
+  const harshEnvChipsWrap = document.getElementById('harshEnvChipsWrap');
+
+  function setHarshEnvChips(activeList) {
+    if (!harshEnvChipsWrap) return;
+    const activeSet = new Set((activeList || []).map((s) => String(s).toLowerCase()));
+    harshEnvChipsWrap.querySelectorAll('.harsh-env-chip').forEach((chip) => {
+      const lbl = (chip.getAttribute('data-harsh-chip') || '').toLowerCase();
+      chip.classList.toggle('active', activeSet.has(lbl));
+    });
+  }
+
+  function autoSelectHarshEnvChip(label) {
+    if (!harshEnvChipsWrap) return;
+    const target = harshEnvChipsWrap.querySelector(`.harsh-env-chip[data-harsh-chip="${label}"]`);
+    if (target) {
+      target.classList.add('active');
+      const checkHarshEnvEl = document.getElementById('checkHarshEnv');
+      if (checkHarshEnvEl) setCheckboxState(checkHarshEnvEl, true);
+    }
+  }
+
+  if (harshEnvChipsWrap) {
+    harshEnvChipsWrap.querySelectorAll('.harsh-env-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        chip.classList.toggle('active');
+        saveCurrentDayLog();
+      });
+    });
+  }
+
+  function formatTempForDisplay(tempC) {
+    if (typeof tempC !== 'number' || isNaN(tempC)) return '--';
+    if (tempUnit === 'F') {
+      return `${Math.round((tempC * 9) / 5 + 32)}°F`;
+    }
+    return `${Math.round(tempC)}°C`;
+  }
+
+  function mapUvIndexToCategory(uv) {
+    if (typeof uv !== 'number' || isNaN(uv)) return '';
+    if (uv < 3) return 'Low (0–2)';
+    if (uv < 6) return 'Moderate (3–5)';
+    if (uv < 8) return 'High (6–7)';
+    return 'Very High / Extreme (8+)';
+  }
+
+  function mapUvCategoryToNumeric(cat) {
+    if (cat === 'Low (0–2)') return 1.5;
+    if (cat === 'Moderate (3–5)') return 4;
+    if (cat === 'High (6–7)') return 6.5;
+    if (cat === 'Very High / Extreme (8+)') return 9;
+    return null;
+  }
+
+  function mapWmoToCondition(code, humidity, windSpeed) {
+    const rainCodes = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99];
+    if (rainCodes.includes(code)) return 'Rain';
+    if ((typeof windSpeed === 'number' && windSpeed >= 22) || (typeof humidity === 'number' && humidity < 35)) {
+      return 'Dry / Windy';
+    }
+    if (code === 0 || code === 1) return 'Clear';
+    return 'Cloudy';
+  }
+
+  function setWeatherStatus(message, tone) {
+    if (!weatherStatusText) return;
+    if (!message) {
+      weatherStatusText.textContent = '';
+      weatherStatusText.classList.add('is-hidden');
+      weatherStatusText.classList.remove('error', 'offline');
+      return;
+    }
+    weatherStatusText.textContent = message;
+    weatherStatusText.classList.remove('is-hidden', 'error', 'offline');
+    if (tone === 'error') weatherStatusText.classList.add('error');
+    else if (tone === 'offline') weatherStatusText.classList.add('offline');
+  }
+
+  function renderWeatherUI() {
+    if (btnToggleTempUnit) btnToggleTempUnit.textContent = `°${tempUnit}`;
+    if (weatherTempDisplay) {
+      weatherTempDisplay.textContent = formatTempForDisplay(currentWeatherData.temperature);
+    }
+    if (weatherHumidityDisplay) {
+      weatherHumidityDisplay.textContent =
+        typeof currentWeatherData.humidity === 'number' && !isNaN(currentWeatherData.humidity)
+          ? `${Math.round(currentWeatherData.humidity)}%`
+          : '--';
+    }
+    if (weatherUvDisplay) {
+      if (typeof currentWeatherData.uvIndex === 'number' && !isNaN(currentWeatherData.uvIndex)) {
+        const shortCat = (currentWeatherData.uvCategory || mapUvIndexToCategory(currentWeatherData.uvIndex)).split(' ')[0];
+        weatherUvDisplay.textContent = `${currentWeatherData.uvIndex.toFixed(1)} (${shortCat})`;
+      } else if (currentWeatherData.uvCategory) {
+        weatherUvDisplay.textContent = currentWeatherData.uvCategory.split(' ')[0];
+      } else {
+        weatherUvDisplay.textContent = '--';
+      }
+    }
+    if (weatherLocationDisplay) {
+      if (currentWeatherData.locationName) {
+        weatherLocationDisplay.textContent = `📍 ${currentWeatherData.locationName}`;
+      } else {
+        weatherLocationDisplay.textContent = 'Weather details';
+      }
+    }
+    if (weatherConditionDisplay) {
+      weatherConditionDisplay.textContent = currentWeatherData.condition || '--';
+    }
+  }
+
+  function resetWeatherUI() {
+    currentWeatherData = {
+      temperature: null,
+      humidity: null,
+      uvIndex: null,
+      uvCategory: '',
+      condition: '',
+      locationName: ''
+    };
+    renderWeatherUI();
+    updateOfflineWeatherBanner();
+  }
+
+  function restoreWeatherData(w) {
+    currentWeatherData = {
+      temperature: typeof w.temperature === 'number' ? w.temperature : null,
+      humidity: typeof w.humidity === 'number' ? w.humidity : null,
+      uvIndex: typeof w.uvIndex === 'number' ? w.uvIndex : null,
+      uvCategory: w.uvCategory || (typeof w.uvIndex === 'number' ? mapUvIndexToCategory(w.uvIndex) : ''),
+      condition: w.condition || '',
+      locationName: w.locationName || ''
+    };
+    renderWeatherUI();
+  }
+
+  function updateOfflineWeatherBanner() {
+    if (!navigator.onLine) {
+      setWeatherStatus('Offline — log weather manually', 'offline');
+    } else if (weatherStatusText && weatherStatusText.classList.contains('offline')) {
+      setWeatherStatus('', '');
+    }
+  }
+
+  window.addEventListener('online', updateOfflineWeatherBanner);
+  window.addEventListener('offline', updateOfflineWeatherBanner);
+
+  async function fetchJsonWithTimeout(url, timeoutMs) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs || 10000);
+    try {
+      const resp = await fetch(url, { signal: controller.signal });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      return await resp.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function fetchOpenMeteoForCoords(lat, lon, resolvedLocationName) {
+    if (!navigator.onLine) {
+      setWeatherStatus('Offline — log weather manually', 'offline');
+      return;
+    }
+
+    const url =
+      `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}` +
+      `&longitude=${encodeURIComponent(lon)}` +
+      `&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m` +
+      `&daily=uv_index_max&timezone=auto&forecast_days=1`;
+
+    setWeatherStatus('Fetching live weather from Open-Meteo...', '');
+    const data = await fetchJsonWithTimeout(url, 10000);
+    const cur = data && data.current ? data.current : {};
+    const dailyUv =
+      data && data.daily && Array.isArray(data.daily.uv_index_max) && data.daily.uv_index_max.length > 0
+        ? Number(data.daily.uv_index_max[0])
+        : null;
+
+    const tempC = typeof cur.temperature_2m === 'number' ? cur.temperature_2m : null;
+    const hum = typeof cur.relative_humidity_2m === 'number' ? cur.relative_humidity_2m : null;
+    const wmo = typeof cur.weather_code === 'number' ? cur.weather_code : 2;
+    const wind = typeof cur.wind_speed_10m === 'number' ? cur.wind_speed_10m : 0;
+    const uvCat = dailyUv !== null && !isNaN(dailyUv) ? mapUvIndexToCategory(dailyUv) : '';
+    const cond = mapWmoToCondition(wmo, hum, wind);
+
+    currentWeatherData = {
+      temperature: tempC,
+      humidity: hum,
+      uvIndex: dailyUv !== null && !isNaN(dailyUv) ? dailyUv : null,
+      uvCategory: uvCat,
+      condition: cond,
+      locationName: resolvedLocationName || `${Number(lat).toFixed(2)}, ${Number(lon).toFixed(2)}`
+    };
+
+    // Auto-populate Room Temp & Humidity sliders (still 100% editable afterward)
+    if (tempC !== null) {
+      const tempTrack = document.querySelector('.slider-track[data-slider="roomTemp"]');
+      if (tempTrack) setSliderValue(tempTrack, Math.round(tempC), false);
+    }
+    if (hum !== null) {
+      const humTrack = document.querySelector('.slider-track[data-slider="humidity"]');
+      if (humTrack) setSliderValue(humTrack, Math.round(hum), false);
+    }
+
+    // Auto-fill editable Sunlight UV Level dropdown with exact synced UV Index category
+    const sunlightUvSelect = document.getElementById('sunlightUvSelect');
+    if (sunlightUvSelect && uvCat) {
+      sunlightUvSelect.value = uvCat;
+    }
+
+    // Auto-select relevant Harsh Environment chips based on fetched weather
+    if (cond === 'Rain') {
+      autoSelectHarshEnvChip('Rain');
+    }
+    if (cond === 'Dry / Windy' || (hum !== null && hum < 40)) {
+      autoSelectHarshEnvChip('Dry air');
+    }
+
+    renderWeatherUI();
+    saveCurrentDayLog();
+    setWeatherStatus('', '');
+    showToast(`Weather auto-filled (${currentWeatherData.locationName})`);
+  }
+
+  function setWeatherButtonsLoading(loading, label) {
+    if (btnAutoFetchWeather) btnAutoFetchWeather.disabled = loading;
+    if (btnSearchWeatherCity) btnSearchWeatherCity.disabled = loading;
+    if (btnAutoFetchWeatherText) {
+      btnAutoFetchWeatherText.textContent = loading ? label || 'Fetching...' : 'Auto-Fill';
+    }
+  }
+
+  function runGpsWeatherFetch() {
+    if (!navigator.onLine) {
+      setWeatherStatus('Offline — log weather manually', 'offline');
+      showToast('Offline — you can log weather manually');
+      return;
+    }
+    if (!('geolocation' in navigator)) {
+      setWeatherStatus('GPS not supported on this device. Enter your city or log manually.', 'error');
+      return;
+    }
+    setWeatherButtonsLoading(true, 'Locating...');
+    setWeatherStatus('Requesting location permission...', '');
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          setWeatherButtonsLoading(true, 'Fetching...');
+          await fetchOpenMeteoForCoords(pos.coords.latitude, pos.coords.longitude, 'Current Location');
+        } catch (_) {
+          setWeatherStatus('Could not reach weather service. Try city search or log manually.', 'error');
+        } finally {
+          setWeatherButtonsLoading(false);
+        }
+      },
+      (err) => {
+        setWeatherButtonsLoading(false);
+        if (err && err.code === 1) {
+          setWeatherStatus('Location permission denied — type your city or log weather manually.', 'error');
+        } else if (err && err.code === 3) {
+          setWeatherStatus('Location timed out — type your city or log weather manually.', 'error');
+        } else {
+          setWeatherStatus('Could not detect GPS location — type your city or log manually.', 'error');
+        }
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+    );
+  }
+
+  if (btnAutoFetchWeather) {
+    btnAutoFetchWeather.addEventListener('click', runGpsWeatherFetch);
+  }
+
+  async function runCityWeatherSearch() {
+    const city = weatherCityInput ? weatherCityInput.value.trim() : '';
+    if (!city) {
+      runGpsWeatherFetch();
+      return;
+    }
+    if (!navigator.onLine) {
+      setWeatherStatus('Offline — log weather manually', 'offline');
+      return;
+    }
+
+    setWeatherButtonsLoading(true, 'Searching...');
+    setWeatherStatus(`Searching "${city}"...`, '');
+    try {
+      const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`;
+      const geo = await fetchJsonWithTimeout(geoUrl, 10000);
+      const hit = geo && Array.isArray(geo.results) && geo.results[0];
+      if (!hit) {
+        setWeatherStatus(`City "${city}" not found. Try a nearby larger city or log manually.`, 'error');
+        return;
+      }
+      // Deduplicate admin1 when it repeats the city name (e.g., Tokyo / Ho Chi Minh City)
+      const parts = [hit.name];
+      if (hit.admin1 && !hit.admin1.toLowerCase().includes((hit.name || '').toLowerCase())) {
+        parts.push(hit.admin1);
+      }
+      if (hit.country && !parts.includes(hit.country)) {
+        parts.push(hit.country);
+      }
+      const niceName = parts.slice(0, 2).join(', ');
+      try {
+        localStorage.setItem(LAST_CITY_KEY, hit.name || city);
+      } catch (_) {}
+      await fetchOpenMeteoForCoords(hit.latitude, hit.longitude, niceName);
+    } catch (_) {
+      setWeatherStatus('Weather lookup failed — check connection or log manually.', 'error');
+    } finally {
+      setWeatherButtonsLoading(false);
+    }
+  }
+
+  if (btnToggleWeatherDetails && weatherMetricsSummary) {
+    btnToggleWeatherDetails.addEventListener('click', () => {
+      const isHidden = weatherMetricsSummary.classList.toggle('is-hidden');
+      btnToggleWeatherDetails.setAttribute('aria-expanded', String(!isHidden));
+    });
+  }
+
+  if (btnSearchWeatherCity) {
+    btnSearchWeatherCity.addEventListener('click', runCityWeatherSearch);
+  }
+  if (weatherCityInput) {
+    const savedCity = localStorage.getItem(LAST_CITY_KEY);
+    if (savedCity) weatherCityInput.placeholder = `Or type city (e.g., ${savedCity})`;
+    weatherCityInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runCityWeatherSearch();
+      }
+    });
+  }
+
+  if (btnToggleTempUnit) {
+    btnToggleTempUnit.addEventListener('click', () => {
+      tempUnit = tempUnit === 'C' ? 'F' : 'C';
+      try {
+        localStorage.setItem(TEMP_UNIT_KEY, tempUnit);
+      } catch (_) {}
+      renderWeatherUI();
+    });
+  }
+
+  renderWeatherUI();
+  updateOfflineWeatherBanner();
+
+  // Auto-Minimize Top Bar on scroll down (expands smoothly at top)
+  const headerTopbar = document.querySelector('.header-topbar');
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!headerTopbar) return;
+      const y = window.scrollY || window.pageYOffset || 0;
+      if (y <= 12) {
+        headerTopbar.classList.remove('is-compact');
+      } else if (y > 70) {
+        headerTopbar.classList.add('is-compact');
+      }
+    },
+    { passive: true }
+  );
+
+  // Hide Bottom Navigation Bar when mobile virtual keyboard opens
+  let keyboardCloseTimer = null;
+  let baseViewportHeight = window.innerHeight || 0;
+
+  function isTextEntryElement(el) {
+    if (!el) return false;
+    const tag = (el.tagName || '').toLowerCase();
+    if (tag === 'textarea') return true;
+    if (tag === 'input') {
+      const type = (el.type || 'text').toLowerCase();
+      return ['text', 'number', 'search', 'email', 'url', 'password', 'tel'].includes(type);
+    }
+    return Boolean(el.isContentEditable);
+  }
+
+  function setKeyboardOpen(open) {
+    document.body.classList.toggle('keyboard-open', Boolean(open));
+  }
+
+  document.addEventListener('focusin', (e) => {
+    if (isTextEntryElement(e.target)) {
+      if (keyboardCloseTimer) {
+        clearTimeout(keyboardCloseTimer);
+        keyboardCloseTimer = null;
+      }
+      setKeyboardOpen(true);
+    }
+  });
+
+  document.addEventListener('focusout', () => {
+    if (keyboardCloseTimer) clearTimeout(keyboardCloseTimer);
+    keyboardCloseTimer = setTimeout(() => {
+      if (!isTextEntryElement(document.activeElement)) {
+        setKeyboardOpen(false);
+      }
+    }, 120);
+  });
+
+  if (window.visualViewport) {
+    baseViewportHeight = Math.max(window.innerHeight || 0, window.visualViewport.height || 0);
+    window.visualViewport.addEventListener('resize', () => {
+      const currentH = window.visualViewport.height || window.innerHeight;
+      if (currentH > baseViewportHeight) {
+        baseViewportHeight = currentH;
+      }
+      const shrunkForKeyboard = baseViewportHeight > 0 && currentH < baseViewportHeight * 0.78;
+      if (shrunkForKeyboard) {
+        setKeyboardOpen(true);
+      } else if (!isTextEntryElement(document.activeElement)) {
+        setKeyboardOpen(false);
+      }
     });
   }
 

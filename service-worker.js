@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'eczema-journal-cache-v10';
+const CACHE_VERSION = 'eczema-journal-cache-v18';
 
 const CORE_ASSETS = [
   './',
@@ -42,6 +42,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  // Let external API requests (Open-Meteo, Gemini) bypass the PWA asset cache
+  if (!event.request.url.startsWith(self.location.origin)) return;
 
   // Network-first with cache fallback: ensures GitHub Pages updates load immediately when online,
   // while still working 100% offline from cache when in airplane mode or without reception.

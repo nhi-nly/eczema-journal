@@ -790,6 +790,121 @@
     return block;
   }
 
+  // Exposed to Sunlight: 7-day check strip (or monthly heatmap) + Duration / UV / Protection breakdown pills
+  function renderSunlightAnalysisBlock(period) {
+    const block = document.createElement('div');
+    block.className = 'analysis-subblock';
+    const checkedDays = period.days.filter((d) => d.log && d.log.checkboxes && d.log.checkboxes.checkSunlight);
+
+    block.innerHTML = `
+      <div class="analysis-metric-head">
+        <span class="analysis-metric-title">Exposed to Sunlight</span>
+        <span class="analysis-metric-stat">${checkedDays.length}/${period.denomLabel} days</span>
+      </div>
+    `;
+
+    const durationCounts = {};
+    const uvCounts = {};
+    const protectionCounts = {};
+
+    function getSunlightDetailText(log) {
+      if (!log || !log.textValues) return '';
+      const parts = [
+        log.textValues.sunlightDurationSelect,
+        log.textValues.sunlightUvSelect,
+        log.textValues.sunlightProtectionSelect
+      ].filter(Boolean);
+      return parts.join(' • ');
+    }
+
+    checkedDays.forEach((d) => {
+      const tv = (d.log && d.log.textValues) || {};
+      if (tv.sunlightDurationSelect) {
+        durationCounts[tv.sunlightDurationSelect] = (durationCounts[tv.sunlightDurationSelect] || 0) + 1;
+      }
+      if (tv.sunlightUvSelect) {
+        uvCounts[tv.sunlightUvSelect] = (uvCounts[tv.sunlightUvSelect] || 0) + 1;
+      }
+      if (tv.sunlightProtectionSelect) {
+        protectionCounts[tv.sunlightProtectionSelect] = (protectionCounts[tv.sunlightProtectionSelect] || 0) + 1;
+      }
+    });
+
+    if (period.timeframe === 'weekly') {
+      const strip = document.createElement('div');
+      strip.className = 'habit-single-strip';
+      period.days.forEach((d) => {
+        const isChecked = Boolean(d.log && d.log.checkboxes && d.log.checkboxes.checkSunlight);
+        const detailText = isChecked ? getSunlightDetailText(d.log) : '';
+        const cell = document.createElement('div');
+        cell.className = 'habit-single-cell';
+        cell.innerHTML = `
+          <span class="mood-day-label">${escapeHtml(d.shortLabel)}</span>
+          <button type="button" class="habit-dot-btn" title="${escapeHtml(detailText || d.fullLabel)}">
+            ${isChecked ? '<span class="habit-dot-checked">✓</span>' : '<span class="habit-dot-empty"></span>'}
+          </button>
+        `;
+        cell.querySelector('.habit-dot-btn').addEventListener('click', () => {
+          toast(detailText ? `${d.fullLabel}: ${detailText}` : `${d.fullLabel}: ${isChecked ? 'Exposed to sunlight' : 'Not checked'}`);
+        });
+        strip.appendChild(cell);
+      });
+      block.appendChild(strip);
+    } else if (period.timeframe === 'monthly') {
+      const grid = document.createElement('div');
+      grid.className = 'month-heatmap-grid';
+      period.days.forEach((d) => {
+        const isChecked = Boolean(d.log && d.log.checkboxes && d.log.checkboxes.checkSunlight);
+        const detailText = isChecked ? getSunlightDetailText(d.log) : '';
+        const cell = document.createElement('div');
+        cell.className = 'month-heatmap-cell' + (isChecked ? ' checked' : '');
+        cell.textContent = d.shortLabel;
+        cell.title = detailText ? `${d.fullLabel}: ${detailText}` : `${d.fullLabel}: ${isChecked ? 'Yes' : 'No'}`;
+        grid.appendChild(cell);
+      });
+      block.appendChild(grid);
+    }
+
+    const categories = [
+      { label: 'Duration', counts: durationCounts },
+      { label: 'Protection', counts: protectionCounts }
+    ];
+
+    const hasAnyBreakdown = categories.some((c) => Object.keys(c.counts).length > 0);
+    if (hasAnyBreakdown) {
+      const breakdownWrap = document.createElement('div');
+      breakdownWrap.className = 'sunlight-breakdown-grid';
+      categories.forEach((cat) => {
+        const entries = Object.entries(cat.counts).sort((a, b) => b[1] - a[1]);
+        if (entries.length === 0) return;
+        const row = document.createElement('div');
+        row.className = 'sunlight-breakdown-row';
+        const pillsHtml = entries
+          .map(
+            ([name, cnt]) =>
+              `<span class="sunlight-pill">${escapeHtml(name)} <strong>×${cnt}</strong></span>`
+          )
+          .join('');
+        row.innerHTML = `
+          <span class="sunlight-breakdown-label">${escapeHtml(cat.label)}</span>
+          <div class="sunlight-breakdown-pills">${pillsHtml}</div>
+        `;
+        breakdownWrap.appendChild(row);
+      });
+      block.appendChild(breakdownWrap);
+    } else {
+      const empty = document.createElement('div');
+      empty.className = 'analysis-empty-inline';
+      empty.textContent =
+        checkedDays.length > 0
+          ? 'Sunlight checked — select Duration or Protection to see breakdown.'
+          : 'No sunlight exposure logged in this period.';
+      block.appendChild(empty);
+    }
+
+    return block;
+  }
+
   // Main Render Function for the Entire Analysis Screen
   function renderAnalysisScreen() {
     const period = buildPeriodData();
@@ -875,9 +990,14 @@
     // ---------------------------------------------------------
     const foodCard = createSectionCard('🥗', 'Food and Drink', 'Eating habits, meals, water & nutrition', false);
 
-    // 2a. Eating Habits (Liquid paste / Mostly chunks) Line Chart
+    // 2a. Food Texture After Chewing (Dropdown: Liquid paste → Mostly chunks) Line Chart
     const eatingVals = period.buckets.map((b) =>
       avgNonNull(b.days.map((d) => {
+        const selVal = d.log && d.log.textValues && d.log.textValues.eatingHabitsSelect;
+        if (selVal !== undefined && selVal !== '') {
+          const n = parseFloat(selVal);
+          if (!isNaN(n) && n > 0) return n;
+        }
         const v = getSliderVal(d.log, 'eatingHabits_');
         return v !== null && v > 0 ? v : null;
       }))
@@ -890,11 +1010,20 @@
         minY: 0,
         maxY: 100,
         yTicks: [
-          { value: 0, label: 'Liquid' },
-          { value: 50, label: 'Semi' },
-          { value: 100, label: 'Chunks' }
+          { value: 10, label: 'Liquid' },
+          { value: 55, label: 'Semi' },
+          { value: 95, label: 'Chunks' }
         ],
-        formatValue: (v) => (v < 35 ? `Liquid (${Math.round(v)}%)` : v < 60 ? `Semi-soft (${Math.round(v)}%)` : `Chunks (${Math.round(v)}%)`)
+        formatValue: (v) =>
+          v <= 22
+            ? 'Liquid paste'
+            : v <= 45
+              ? 'Soft mash'
+              : v <= 65
+                ? 'Semi-soft'
+                : v <= 85
+                  ? 'Chunky'
+                  : 'Mostly chunks'
       })
     );
 
@@ -905,7 +1034,7 @@
       { label: 'Lunch', checkId: 'checkMealLunch', noteId: 'mealNoteLunch' },
       { label: 'Dinner', checkId: 'checkMealDinner', noteId: 'mealNoteDinner' },
       { label: 'Snacks', checkId: 'checkMealSnacks', noteId: 'mealNoteSnacks' },
-      { label: 'Drinks / Tea', checkId: 'checkMealDrinks', noteId: 'mealNoteDrinks' }
+      { label: 'Drinks', checkId: 'checkMealDrinks', noteId: 'mealNoteDrinks' }
     ];
     const mealMatrixBlock = document.createElement('div');
     mealMatrixBlock.className = 'analysis-subblock';
@@ -1183,13 +1312,21 @@
       renderCheckStripWithAiSummary('Toss and Turn / Night Itch', period, 'checkNightItch', 'nightItchNoteInput', 'toss')
     );
 
-    // 5d. Exercise Intensity Line Chart
+    // 5d. Exercise Intensity Line Chart (from dropdown or legacy slider)
     const exerciseVals = period.buckets.map((b) =>
       avgNonNull(b.days.map((d) => {
+        const selVal = d.log && d.log.textValues && d.log.textValues.exerciseIntensitySelect;
+        if (selVal !== undefined && selVal !== '') {
+          const n = parseFloat(selVal);
+          if (!isNaN(n) && n > 0) return n;
+        }
         const v = getSliderVal(d.log, 'exerciseIntensity_');
         return v !== null && v > 0 ? v : null;
       }))
     );
+    const formatExerciseLabel = (v) =>
+      v < 25 ? 'Light (No sweat)' : v < 55 ? 'Gentle (Light sweat)' : v < 80 ? 'Moderate (Sweating)' : 'Intense (Heavy sweat)';
+
     sleepCard.body.appendChild(
       renderLineChartCard({
         title: 'Exercise Intensity',
@@ -1198,12 +1335,12 @@
         minY: 0,
         maxY: 100,
         yTicks: [
-          { value: 0, label: 'Light' },
-          { value: 50, label: 'Mod' },
-          { value: 100, label: 'Intense' }
+          { value: 15, label: 'Light' },
+          { value: 55, label: 'Mod' },
+          { value: 95, label: 'Intense' }
         ],
         strokeColor: '#d97706',
-        formatValue: (v) => (v < 25 ? `Light (${Math.round(v)}%)` : v < 55 ? `Gentle (${Math.round(v)}%)` : v < 80 ? `Moderate (${Math.round(v)}%)` : `Intense (${Math.round(v)}%)`)
+        formatValue: formatExerciseLabel
       })
     );
 
@@ -1224,7 +1361,7 @@
     // ---------------------------------------------------------
     // 6. CLOTHES & ENVIRONMENT ANALYSIS
     // ---------------------------------------------------------
-    const envCard = createSectionCard('🌤️', 'Clothes & Environment', 'Fabrics, load, temp, humidity & AC exposure', false);
+    const envCard = createSectionCard('🌤️', 'Clothes & Environment', 'Fabrics, fit, load, temp, humidity, sun & AC', false);
 
     // 6a. Worn Fabric Frequency (x/7)
     const fabricCounts = {};
@@ -1235,28 +1372,24 @@
     });
     envCard.body.appendChild(renderFrequencyBlock('Worn Fabrics', fabricCounts, period.denomLabel, 'No fabrics selected in this period.'));
 
-    // 6b. Garment Breathability Line Chart
-    const breathVals = period.buckets.map((b) =>
-      avgNonNull(b.days.map((d) => {
-        const v = getSliderVal(d.log, 'breathability_');
-        return v !== null && v > 0 ? v : null;
-      }))
-    );
-    envCard.body.appendChild(
-      renderLineChartCard({
-        title: 'Garment Breathability',
-        buckets: period.buckets,
-        values: breathVals,
-        minY: 0,
-        maxY: 100,
-        yTicks: [
-          { value: 0, label: '0%' },
-          { value: 50, label: '50%' },
-          { value: 100, label: '100%' }
-        ],
-        formatValue: (v) => `${Math.round(v)}%`
-      })
-    );
+    // 6b. Fit and Friction Frequency (x/7)
+    const fitCounts = {};
+    const FIT_OPTIONS = [
+      { id: 'checkFitTight', label: 'Tight' },
+      { id: 'checkFitFitted', label: 'Fitted' },
+      { id: 'checkFitLoose', label: 'Loose' },
+      { id: 'checkFitScratchy', label: 'Scratchy Seam or Tag' }
+    ];
+    period.days.forEach((d) => {
+      const cb = d.log && d.log.checkboxes;
+      if (!cb) return;
+      FIT_OPTIONS.forEach((opt) => {
+        if (cb[opt.id]) {
+          fitCounts[opt.label] = (fitCounts[opt.label] || 0) + 1;
+        }
+      });
+    });
+    envCard.body.appendChild(renderFrequencyBlock('Fit and Friction', fitCounts, period.denomLabel, 'No fit or friction options selected in this period.'));
 
     // 6c. Physical and Mental Load Frequency (x/7)
     const loadCounts = {};
@@ -1267,9 +1400,12 @@
     });
     envCard.body.appendChild(renderFrequencyBlock('Physical & Mental Load', loadCounts, period.denomLabel, 'No physical or mental loads selected.'));
 
-    // 6d. Room Temp Line Chart
+    // 6d. Room Temp / Weather Temp Line Chart
     const tempVals = period.buckets.map((b) =>
       avgNonNull(b.days.map((d) => {
+        if (d.log && d.log.weather && typeof d.log.weather.temperature === 'number') {
+          return d.log.weather.temperature;
+        }
         const v = getSliderVal(d.log, 'roomTemp_');
         return v !== null && v > 10 ? v : null;
       }))
@@ -1277,7 +1413,7 @@
     const tempAvg = avgNonNull(tempVals);
     envCard.body.appendChild(
       renderLineChartCard({
-        title: 'Room Temperature',
+        title: 'Temperature (°C)',
         statText: tempAvg !== null ? `Avg ${Math.round(tempAvg)}°C` : '',
         buckets: period.buckets,
         values: tempVals,
@@ -1296,6 +1432,9 @@
     // 6e. Humidity Line Chart (with 40-60% optimal band)
     const humVals = period.buckets.map((b) =>
       avgNonNull(b.days.map((d) => {
+        if (d.log && d.log.weather && typeof d.log.weather.humidity === 'number') {
+          return d.log.weather.humidity;
+        }
         const v = getSliderVal(d.log, 'humidity_');
         return v !== null && v > 0 ? v : null;
       }))
@@ -1320,10 +1459,98 @@
       })
     );
 
-    // 6f. Exposed to Harsh Environment (7-Day Checks + AI Summary)
-    envCard.body.appendChild(
-      renderCheckStripWithAiSummary('Exposed to Harsh Environment / AC', period, 'checkHarshEnv', 'harshEnvNoteInput', 'harsh')
+    // 6e-2. UV Level Line Chart (driven directly by the user's editable UV Level selection)
+    function mapEditableUvLevelToValue(uvStr) {
+      if (!uvStr) return null;
+      if (uvStr === 'Low (0–2)' || uvStr === 'Low (Morning/Late Afternoon)') return 1.5;
+      if (uvStr === 'Moderate (3–5)' || uvStr === 'Moderate') return 4;
+      if (uvStr === 'High (6–7)' || uvStr === 'High (Midday)') return 6.5;
+      if (uvStr === 'Very High / Extreme (8+)') return 9;
+      return null;
+    }
+
+    const uvVals = period.buckets.map((b) =>
+      avgNonNull(b.days.map((d) => {
+        const uvSel = d.log && d.log.textValues && d.log.textValues.sunlightUvSelect;
+        return mapEditableUvLevelToValue(uvSel);
+      }))
     );
+    const formatUvTooltip = (v) => {
+      if (v < 3) return 'Low (UV 0–2)';
+      if (v < 5.5) return 'Moderate (UV 3–5)';
+      if (v < 8) return 'High (UV 6–7)';
+      return 'Very High / Extreme (UV 8+)';
+    };
+    const uvAvg = avgNonNull(uvVals);
+    envCard.body.appendChild(
+      renderLineChartCard({
+        title: 'UV Level',
+        statText: uvAvg !== null ? formatUvTooltip(uvAvg).split(' (')[0] : '',
+        buckets: period.buckets,
+        values: uvVals,
+        minY: 0,
+        maxY: 10,
+        yTicks: [
+          { value: 1.5, label: 'Low' },
+          { value: 4, label: 'Mod' },
+          { value: 6.5, label: 'High' },
+          { value: 9, label: 'Ext' }
+        ],
+        strokeColor: '#ca8a04',
+        formatValue: formatUvTooltip
+      })
+    );
+
+    // 6e-3. Weather Conditions Frequency (x/7)
+    const weatherCondCounts = {};
+    period.days.forEach((d) => {
+      const cond = d.log && d.log.weather && d.log.weather.condition;
+      if (cond) {
+        weatherCondCounts[cond] = (weatherCondCounts[cond] || 0) + 1;
+      }
+    });
+    envCard.body.appendChild(
+      renderFrequencyBlock('Weather Conditions', weatherCondCounts, period.denomLabel, 'No weather conditions logged in this period.')
+    );
+
+    // 6f. Exposed to Sunlight (7-Day Checks + Duration / UV / Protection Breakdown)
+    envCard.body.appendChild(renderSunlightAnalysisBlock(period));
+
+    // 6g. Exposed to Harsh Environment (7-Day Checks + Factors Breakdown + AI Summary)
+    const harshBlock = renderCheckStripWithAiSummary(
+      'Exposed to Harsh Environment / AC',
+      period,
+      'checkHarshEnv',
+      'harshEnvNoteInput',
+      'harsh'
+    );
+    const harshChipCounts = {};
+    period.days.forEach((d) => {
+      if (d.log && Array.isArray(d.log.harshEnvChips)) {
+        d.log.harshEnvChips.forEach((lbl) => {
+          if (lbl) harshChipCounts[lbl] = (harshChipCounts[lbl] || 0) + 1;
+        });
+      }
+    });
+    const harshEntries = Object.entries(harshChipCounts).sort((a, b) => b[1] - a[1]);
+    if (harshEntries.length > 0) {
+      const factorsWrap = document.createElement('div');
+      factorsWrap.className = 'sunlight-breakdown-grid';
+      factorsWrap.innerHTML = `
+        <div class="sunlight-breakdown-row">
+          <span class="sunlight-breakdown-label">Logged Factors</span>
+          <div class="sunlight-breakdown-pills">
+            ${harshEntries
+              .map(([lbl, cnt]) => `<span class="sunlight-pill">${escapeHtml(lbl)} <strong>×${cnt}</strong></span>`)
+              .join('')}
+          </div>
+        </div>
+      `;
+      const aiSummaryEl = harshBlock.querySelector('.ai-summary-box');
+      if (aiSummaryEl) harshBlock.insertBefore(factorsWrap, aiSummaryEl);
+      else harshBlock.appendChild(factorsWrap);
+    }
+    envCard.body.appendChild(harshBlock);
 
     analysisContentRoot.appendChild(envCard.section);
 
@@ -1340,7 +1567,8 @@
       <button type="button" class="overlay-toggle-pill ${symptomOverlayMode === 'none' ? 'active' : ''}" data-overlay="none">None</button>
       <button type="button" class="overlay-toggle-pill ${symptomOverlayMode === 'sleep' ? 'active' : ''}" data-overlay="sleep">Sleep (h)</button>
       <button type="button" class="overlay-toggle-pill ${symptomOverlayMode === 'humidity' ? 'active' : ''}" data-overlay="humidity">Humidity (%)</button>
-      <button type="button" class="overlay-toggle-pill ${symptomOverlayMode === 'exercise' ? 'active' : ''}" data-overlay="exercise">Exercise (%)</button>
+      <button type="button" class="overlay-toggle-pill ${symptomOverlayMode === 'uv' ? 'active' : ''}" data-overlay="uv">UV Index</button>
+      <button type="button" class="overlay-toggle-pill ${symptomOverlayMode === 'exercise' ? 'active' : ''}" data-overlay="exercise">Exercise</button>
     `;
     overlayBar.querySelectorAll('.overlay-toggle-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1354,7 +1582,8 @@
       none: { values: null, min: 0, max: 100, label: '', fmt: (v) => String(v) },
       sleep: { values: sleepDurationVals, min: 0, max: 12, label: 'Sleep', fmt: (v) => `${v.toFixed(1)}h` },
       humidity: { values: humVals, min: 0, max: 100, label: 'Humidity', fmt: (v) => `${Math.round(v)}%` },
-      exercise: { values: exerciseVals, min: 0, max: 100, label: 'Exercise', fmt: (v) => `${Math.round(v)}%` }
+      uv: { values: uvVals, min: 0, max: 10, label: 'UV Level', fmt: formatUvTooltip },
+      exercise: { values: exerciseVals, min: 0, max: 100, label: 'Exercise', fmt: formatExerciseLabel }
     }[symptomOverlayMode];
 
     const builtInSymptoms = [

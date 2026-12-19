@@ -1984,7 +1984,8 @@
   // 13b. AI Meal Photo Reader (Option A: Local Gemini API Key, proxy-ready for Option B)
   // =========================================================================
   const GEMINI_API_KEY_STORAGE = 'ECZEMA_JOURNAL_GEMINI_API_KEY_V1';
-  const GEMINI_MODEL = 'gemini-2.5-flash';
+  const GEMINI_MODEL_STORAGE = 'ECZEMA_JOURNAL_GEMINI_MODEL_V1';
+  const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
   // To migrate to Option B (Cloudflare Worker / serverless proxy) later, set this URL:
   const AI_MEAL_PROXY_URL = '';
 
@@ -2094,6 +2095,7 @@
       }
       try {
         localStorage.setItem(GEMINI_API_KEY_STORAGE, key);
+        localStorage.removeItem(GEMINI_MODEL_STORAGE);
       } catch (_) {}
       refreshAiKeyIndicator();
       const shouldResume = resumeAiAfterKeySave;
@@ -2201,30 +2203,88 @@
       `}\n` +
       `The four nutrition numbers should sum to 100. If it is a drink, estimate its ingredients and naturalness_pct accurately.`;
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: promptText },
-              {
-                inlineData: {
-                  mimeType,
-                  data: imageBase64
+    async function discoverBestGeminiFlashModel(key) {
+      const listResp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`
+      );
+      if (!listResp.ok) return null;
+      const listJson = await listResp.json();
+      const models = Array.isArray(listJson && listJson.models) ? listJson.models : [];
+      const candidates = models
+        .filter((m) => {
+          const name = String(m && m.name ? m.name : '').replace(/^models\//, '');
+          const methods = Array.isArray(m && m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+          if (!methods.includes('generateContent')) return false;
+          if (!/^gemini-.*flash/i.test(name)) return false;
+          if (/(tts|audio|live|image|embedding|vision|robotics|computer-use)/i.test(name)) return false;
+          return true;
+        })
+        .map((m) => String(m.name).replace(/^models\//, ''));
+
+      if (candidates.length === 0) return null;
+
+      // Prefer gemini-flash-latest, then highest version stable flash (non-lite, non-preview), then any flash
+      function scoreModel(name) {
+        if (name === 'gemini-flash-latest') return 10000;
+        const verMatch = name.match(/gemini-(\d+)(?:\.(\d+))?/i);
+        const major = verMatch ? parseInt(verMatch[1], 10) : 0;
+        const minor = verMatch && verMatch[2] ? parseInt(verMatch[2], 10) : 0;
+        let score = major * 1000 + minor * 100;
+        if (!/lite/i.test(name)) score += 30;
+        if (!/(preview|exp|beta|-\d{3,})/i.test(name)) score += 20;
+        return score;
+      }
+
+      candidates.sort((a, b) => scoreModel(b) - scoreModel(a));
+      return candidates[0];
+    }
+
+    async function callGeminiWithModel(modelName) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      return fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: promptText },
+                {
+                  inlineData: {
+                    mimeType,
+                    data: imageBase64
+                  }
                 }
-              }
-            ]
+              ]
+            }
+          ],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json'
           }
-        ],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: 'application/json'
-        }
-      })
-    });
+        })
+      });
+    }
+
+    let activeModel = DEFAULT_GEMINI_MODEL;
+    try {
+      const cachedModel = (localStorage.getItem(GEMINI_MODEL_STORAGE) || '').trim();
+      if (cachedModel) activeModel = cachedModel;
+    } catch (_) {}
+
+    let response = await callGeminiWithModel(activeModel);
+
+    // If the model is retired, not found, or unavailable for this key, auto-discover the newest available Flash model and retry once
+    if (!response.ok && (response.status === 404 || response.status === 400 || response.status === 429)) {
+      const discovered = await discoverBestGeminiFlashModel(apiKey).catch(() => null);
+      if (discovered && discovered !== activeModel) {
+        activeModel = discovered;
+        try {
+          localStorage.setItem(GEMINI_MODEL_STORAGE, activeModel);
+        } catch (_) {}
+        response = await callGeminiWithModel(activeModel);
+      }
+    }
 
     if (!response.ok) {
       let errDetail = `API error (${response.status})`;

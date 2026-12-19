@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'eczema-journal-cache-v18';
+const CACHE_VERSION = 'eczema-journal-cache-v19';
 
 const CORE_ASSETS = [
   './',
